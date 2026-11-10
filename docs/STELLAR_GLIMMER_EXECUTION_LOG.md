@@ -708,6 +708,35 @@ Through automated Chrome DevTools Protocol CPU profiling (`scratch/profile_main_
 | **Hero Landing** | Smooth transition to pre-hydrated Hero | Verified in [`41_hero_landed_instant_flow.png`](file:///C:/Users/Christopher/.gemini/antigravity/brain/492d8184-a95a-4559-a807-d973da5b1309/41_hero_landed_instant_flow.png) | ✅ PASS |
 | **Production Build** | `npm run build` | Built in 2.64s with 0 errors | ✅ PASS |
 
+---
+
+## 17. Contact Section Decluttering & Architectural Restraint
+
+> **Date**: 2026-11-10  
+> **Target**: [`src/sections/ContactSection.jsx`](file:///c:/Users/Christopher/Documents/GitHub/kweyl_portfolio/src/sections/ContactSection.jsx), [`src/sections/ContactSection.css`](file:///c:/Users/Christopher/Documents/GitHub/kweyl_portfolio/src/sections/ContactSection.css)  
+> **Directive**: *"Before that, the contacts page has too many noise or unnecessary elements. Finish revising the contacts page."*
+
+### Subtraction & Anti-Slop Remediation (Chanel's Rule)
+1. **Left Column Simplification**:
+   - Removed the nested `.contact-email-hub` container wrapper, the `"Direct Communication Hub"` uppercase header, the `"Typically replies within 24 hours"` SLA badge, the redundant `"Gmail Web"` button, the duplicate `"Philippines (UTC+8) | Remote Worldwide / Hybrid"` meta row, and the `"Profiles & Verification"` sub-header.
+   - Consolidated the bio into a single concise sentence and kept only the high-signal elements: availability pill, bold headline, direct email bar with one-click copy, and clean inline pills (`GitHub`, `LinkedIn`, `Resume / CV`).
+2. **Right Column (Message Card) Simplification**:
+   - Removed the sci-fi roleplay header (`"Crystalline Dispatch Terminal"` + icon + subtitle), the 4 `"Inquiry Intent"` selector chips, the `"Topic: ..."` badge, the secondary `"Copy Draft Text"` button, and the verbose webmail footnote.
+   - Replaced with a quiet, direct `Send a Message` card (`Name`, `Email`, optional `Subject`, `Message`, and a single primary `Send Message` button).
+3. **Mobile Scroll & Light-Mode Contrast Refinement**:
+   - Enforced `justify-content: flex-start !important` and `lg:my-auto` on viewports `< 1024px` so mobile vertical scrolling starts cleanly from the top without flex-center clipping.
+   - Added high-contrast white button typography (`#ffffff` on `#0284c7`) in `[data-theme='light']`.
+
+### Empirical Verification Matrix
+
+| Test Item | Viewport | Expected Behavior | Observed Result | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Desktop Dark Mode** | 1920x1080 | Uncluttered 2-column layout; zero badge/label bloat | Verified in [`contact_clean_desktop_dark.png`](file:///C:/Users/Christopher/.gemini/antigravity/brain/492d8184-a95a-4559-a807-d973da5b1309/contact_clean_desktop_dark.png) | ✅ PASS |
+| **Desktop Light Mode** | 1920x1080 | Crisp white cards and high-contrast `#ffffff` CTA text | Verified in [`contact_clean_desktop_light.png`](file:///C:/Users/Christopher/.gemini/antigravity/brain/492d8184-a95a-4559-a807-d973da5b1309/contact_clean_desktop_light.png) | ✅ PASS |
+| **Mobile Dark Mode** | 390x844 | Top of section (`Open to Work` + headline) fully visible at scroll top | Verified in [`contact_clean_mobile_dark.png`](file:///C:/Users/Christopher/.gemini/antigravity/brain/492d8184-a95a-4559-a807-d973da5b1309/contact_clean_mobile_dark.png) | ✅ PASS |
+| **Production Build** | N/A | `npm run build` exits 0 with 0 errors | Built in 2.09s | ✅ PASS |
+
+
 
 
 

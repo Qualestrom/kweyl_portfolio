@@ -23,19 +23,19 @@ export const MARGIN_PX = 2;
 export const PROJECT_STATUS_CONFIG = {
   deployed: {
     label: 'Deployed',
-    colorClass: 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 backdrop-blur-md rounded-full px-2.5 py-0.5 text-[11px] font-mono inline-flex items-center gap-1.5',
+    colorClass: 'bg-slate-950/85 text-emerald-300 border border-emerald-400/50 backdrop-blur-md rounded-full px-2.5 py-0.5 text-[11px] font-mono inline-flex items-center gap-1.5 shadow-sm',
     dotClass: 'w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0',
     icon: Globe,
   },
   'in-progress': {
     label: 'In Progress',
-    colorClass: 'bg-sky-500/10 text-sky-300 border border-sky-500/30 backdrop-blur-md rounded-full px-2.5 py-0.5 text-[11px] font-mono inline-flex items-center gap-1.5',
+    colorClass: 'bg-slate-950/85 text-sky-300 border border-sky-400/50 backdrop-blur-md rounded-full px-2.5 py-0.5 text-[11px] font-mono inline-flex items-center gap-1.5 shadow-sm',
     dotClass: 'w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0',
     icon: Sparkles,
   },
   confidential: {
     label: 'Confidential',
-    colorClass: 'bg-amber-500/10 text-amber-300 border border-amber-500/30 backdrop-blur-md rounded-full px-2.5 py-0.5 text-[11px] font-mono inline-flex items-center gap-1.5',
+    colorClass: 'bg-slate-950/85 text-amber-300 border border-amber-400/50 backdrop-blur-md rounded-full px-2.5 py-0.5 text-[11px] font-mono inline-flex items-center gap-1.5 shadow-sm',
     dotClass: 'w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0',
     icon: Lock,
   },

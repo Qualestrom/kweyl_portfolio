@@ -104,13 +104,13 @@ export default function ProjectThumbnailsBar({
       </div>
 
       {/* ─── Navigation Legend Bar (Theme-Adaptive) ─── */}
-      <div className="flex items-center justify-center gap-3 sm:gap-4 mt-2.5 text-[11px] font-mono text-slate-700 dark:text-slate-400/90 text-center flex-wrap px-2 font-medium">
+      <div className="flex items-center justify-center gap-x-3 gap-y-1 sm:gap-4 mt-2.5 text-[11px] font-mono text-slate-700 dark:text-slate-400/90 text-center flex-wrap px-2 font-medium">
         {isTouchDevice ? (
           <>
             <span className="inline-flex items-center gap-1">
               <span>Swipe to explore projects</span>
             </span>
-            <span className="text-slate-400 dark:text-slate-600">•</span>
+            <span className="text-slate-400 dark:text-slate-600 hidden sm:inline">•</span>
             <span className="inline-flex items-center gap-1">
               <span>Tap thumbnail to view details</span>
             </span>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Plus,
   Edit3,
@@ -33,13 +33,21 @@ export default function ProjectDetailsOverlay({
   handleRemoveSkill,
   handleSaveUrl,
 }) {
+  const [expandedSkills, setExpandedSkills] = useState(false);
+
+  useEffect(() => {
+    setExpandedSkills(false);
+  }, [project?.id]);
+
   const statusKey = getEffectiveStatus(project);
   const statusCfg = PROJECT_STATUS_CONFIG[statusKey] || PROJECT_STATUS_CONFIG['in-progress'];
   const IconComp = statusCfg.icon;
+  const skillsList = project.skills || [];
+  const hiddenMobileSkillsCount = Math.max(0, skillsList.length - 5);
 
   return (
     <div
-      className="absolute bottom-0 left-0 right-0 p-5 sm:p-7 md:p-8 z-20 flex flex-col justify-end max-w-3xl max-h-[85%]"
+      className="relative md:absolute md:bottom-0 md:left-0 md:right-0 p-4 sm:p-6 md:p-8 z-20 flex flex-col justify-end md:max-w-3xl md:max-h-[85%] bg-slate-950/95 md:bg-transparent border-t border-white/10 md:border-t-0"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Inferred Review Banner */}
@@ -67,7 +75,7 @@ export default function ProjectDetailsOverlay({
           isAdmin={isAdmin && isCurrent}
           placeholder="CATEGORY / TAG"
           onSave={(v) => handleUpdateField(project.id, 'tag', v)}
-          className="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold drop-shadow-sm"
+          className="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold drop-shadow-sm md:drop-shadow-[0_1px_8px_rgba(2,6,23,0.95)]"
         />
 
         <span className="text-slate-500 text-xs select-none">•</span>
@@ -97,7 +105,7 @@ export default function ProjectDetailsOverlay({
       </div>
 
       {/* Project Title */}
-      <h3 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white font-['Outfit'] tracking-tight mb-2 flex items-center gap-2 flex-wrap">
+      <h3 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white font-['Outfit'] tracking-tight mb-2 flex items-center gap-2 flex-wrap md:drop-shadow-[0_1px_8px_rgba(2,6,23,0.95)]">
         <EditableText
           text={project.title}
           isAdmin={isAdmin && isCurrent}
@@ -107,7 +115,7 @@ export default function ProjectDetailsOverlay({
       </h3>
 
       {/* Project Description */}
-      <div className={`text-slate-200/95 text-xs sm:text-sm leading-relaxed mb-3 max-w-2xl drop-shadow-sm ${isAdmin && isCurrent ? '' : 'line-clamp-3 sm:line-clamp-4'}`}>
+      <div className={`text-slate-100 text-xs sm:text-sm leading-relaxed mb-3 max-w-2xl drop-shadow-sm md:drop-shadow-[0_1px_8px_rgba(2,6,23,0.95)] ${isAdmin && isCurrent ? '' : 'line-clamp-3 sm:line-clamp-4'}`}>
         <EditableText
           text={project.description}
           isAdmin={isAdmin && isCurrent}
@@ -119,24 +127,38 @@ export default function ProjectDetailsOverlay({
 
       {/* Skills Tags List */}
       <div className="flex flex-wrap items-center gap-1.5 mb-3.5">
-        {(project.skills || []).map((skill, sIdx) => (
-          <span
-            key={sIdx}
-            className="px-2.5 py-0.5 rounded-md text-[11px] font-mono bg-white/[0.08] text-cyan-200 border border-white/[0.12] backdrop-blur-md inline-flex items-center gap-1.5 shadow-sm"
+        {skillsList.map((skill, sIdx) => {
+          const hideOnMobile = !isAdmin && !expandedSkills && sIdx >= 5;
+          return (
+            <span
+              key={sIdx}
+              className={`${hideOnMobile ? 'hidden sm:inline-flex' : 'inline-flex'} px-2.5 py-0.5 rounded-md text-[11px] font-mono bg-slate-950/80 text-cyan-200 border border-white/15 backdrop-blur-md items-center gap-1.5 shadow-sm`}
+            >
+              {skill}
+              {isAdmin && isCurrent && (
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSkill(project.id, skill)}
+                  className="w-3.5 h-3.5 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center hover:bg-red-500/40 transition-all cursor-pointer"
+                  title={`Remove ${skill}`}
+                >
+                  <X size={8} />
+                </button>
+              )}
+            </span>
+          );
+        })}
+
+        {!isAdmin && hiddenMobileSkillsCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setExpandedSkills((prev) => !prev)}
+            aria-expanded={expandedSkills}
+            className="sm:hidden inline-flex items-center px-2.5 py-0.5 min-h-6 rounded-md text-[11px] font-mono bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-400"
           >
-            {skill}
-            {isAdmin && isCurrent && (
-              <button
-                type="button"
-                onClick={() => handleRemoveSkill(project.id, skill)}
-                className="w-3.5 h-3.5 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center hover:bg-red-500/40 transition-all cursor-pointer"
-                title={`Remove ${skill}`}
-              >
-                <X size={8} />
-              </button>
-            )}
-          </span>
-        ))}
+            {expandedSkills ? 'Show less' : `+${hiddenMobileSkillsCount} more`}
+          </button>
+        )}
 
         {/* Admin: Add skill inline */}
         {isAdmin && isCurrent && addingSkillId !== project.id && (

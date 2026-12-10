@@ -11,16 +11,12 @@ import {
 import { DynamicSocialIcon } from '../components/HomeHero';
 import ResumeViewerOverlay from '../components/ResumeViewerOverlay';
 import { ensureAbsoluteUrl, resolveAssetUrl } from '../utils/imageUtils';
+import { normalizeSocialLinks } from '../utils/defaultConfig';
 import { subscribeToActiveResume } from '../utils/resumeDb';
 import './ContactSection.css';
 
 export default function ContactSection({ config }) {
-  const socials = Array.isArray(config?.heroSocials) && config.heroSocials.length > 0 
-    ? config.heroSocials 
-    : [
-        { id: '1', url: 'https://github.com/Qualestrom', label: 'GitHub' },
-        { id: '2', url: 'https://linkedin.com', label: 'LinkedIn' }
-      ];
+  const socials = normalizeSocialLinks(config?.heroSocials);
 
   const primaryEmail = 'chrislamera0408@gmail.com';
 

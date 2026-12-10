@@ -10,7 +10,7 @@ import MobileNav from './MobileNav';
 import KeyboardHints from './KeyboardHints';
 import MaintenanceOverlay from './MaintenanceOverlay';
 import PullToRefresh from './PullToRefresh';
-import { DEFAULT_CONFIG } from '../utils/defaultConfig';
+import { DEFAULT_CONFIG, normalizeSocialLinks } from '../utils/defaultConfig';
 
 // Sections
 import HomeHero from './HomeHero';
@@ -36,6 +36,7 @@ export default function PortfolioSPA({ isAdmin = false, onLogout, loaderExited =
         ...DEFAULT_CONFIG,
         ...parsed,
         heroProfileImage: parsed.heroProfileImage || DEFAULT_CONFIG.heroProfileImage,
+        heroSocials: normalizeSocialLinks(parsed.heroSocials),
       };
     } catch (_) {
       return DEFAULT_CONFIG;
@@ -77,6 +78,7 @@ export default function PortfolioSPA({ isAdmin = false, onLogout, loaderExited =
                 ...prev,
                 ...data.data,
                 heroProfileImage: data.data.heroProfileImage || prev.heroProfileImage || DEFAULT_CONFIG.heroProfileImage,
+                heroSocials: normalizeSocialLinks(data.data.heroSocials ?? prev.heroSocials),
               };
               try {
                 localStorage.setItem('portfolio_config', JSON.stringify(merged));

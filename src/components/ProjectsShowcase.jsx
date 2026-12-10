@@ -211,16 +211,48 @@ export default function ProjectsShowcase({ isAdmin = false }) {
             )
           )}
         </div>
+
+        {/* Always-accessible Project Prev/Next Controls (Non-colliding on Mobile & Desktop) */}
+        <div className="flex items-center gap-1.5 ml-auto shrink-0">
+          <button
+            type="button"
+            disabled={index === 0}
+            aria-label="Previous project"
+            onClick={() => setIndex((i) => Math.max(0, i - 1))}
+            className={`w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-sky-400 ${
+              index === 0
+                ? 'opacity-30 cursor-not-allowed bg-slate-200/70 dark:bg-white/[0.04] text-slate-400 dark:text-slate-600 border border-slate-300/60 dark:border-white/[0.06]'
+                : 'bg-white dark:bg-slate-900/90 text-slate-900 dark:text-white border border-slate-300 dark:border-white/20 hover:bg-sky-50 dark:hover:bg-sky-500/20 hover:text-sky-700 dark:hover:text-sky-300 hover:border-sky-400 shadow-sm active:scale-95 cursor-pointer'
+            }`}
+            title="Previous Project"
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <button
+            type="button"
+            disabled={index === displayedProjects.length - 1}
+            aria-label="Next project"
+            onClick={() => setIndex((i) => Math.min(displayedProjects.length - 1, i + 1))}
+            className={`w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-sky-400 ${
+              index === displayedProjects.length - 1
+                ? 'opacity-30 cursor-not-allowed bg-slate-200/70 dark:bg-white/[0.04] text-slate-400 dark:text-slate-600 border border-slate-300/60 dark:border-white/[0.06]'
+                : 'bg-white dark:bg-slate-900/90 text-slate-900 dark:text-white border border-slate-300 dark:border-white/20 hover:bg-sky-50 dark:hover:bg-sky-500/20 hover:text-sky-700 dark:hover:text-sky-300 hover:border-sky-400 shadow-sm active:scale-95 cursor-pointer'
+            }`}
+            title="Next Project"
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
       </div>
 
       {/* ─── Main Carousel Display ─── */}
       <div
-        className="projects-carousel relative overflow-hidden rounded-2xl lg:rounded-3xl border border-slate-300/80 dark:border-white/[0.1] bg-slate-950/80 shadow-[0_20px_50px_-10px_rgba(15,23,42,0.15)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.5)]"
+        className="projects-carousel relative overflow-hidden touch-pan-y rounded-2xl lg:rounded-3xl border border-slate-300/80 dark:border-white/[0.1] bg-slate-950/90 shadow-[0_20px_50px_-10px_rgba(15,23,42,0.15)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.5)]"
         ref={containerRef}
         data-no-swipe="true"
       >
         <motion.div
-          className="flex cursor-grab active:cursor-grabbing"
+          className="flex cursor-grab active:cursor-grabbing items-start md:items-stretch"
           drag="x"
           dragElastic={0.2}
           dragMomentum={false}
@@ -249,26 +281,28 @@ export default function ProjectsShowcase({ isAdmin = false }) {
             return (
               <div
                 key={project.id || idx}
-                className="shrink-0 w-full h-[390px] sm:h-[430px] lg:h-[470px] relative overflow-hidden group select-none"
+                className="shrink-0 w-full flex flex-col md:block md:h-[460px] lg:h-[490px] relative overflow-hidden group select-none"
               >
-                <ProjectMediaSlider
-                  photos={project.photos || []}
-                  fallbackImage={getProjectImage(project, idx)}
-                  title={project.title || 'Project Preview'}
-                  tag={project.tag || project.category || ''}
-                  skills={project.skills || []}
-                  isCurrentSlide={isCurrent}
-                  isAdmin={isAdmin}
-                  projectId={project.id}
-                  uploadingStatus={uploading[project.id]}
-                  onUploadPhotos={handleUploadPhotos}
-                  onRemovePhoto={handleRemovePhoto}
-                  onReorderPhotos={handleReorderPhotos}
-                />
+                <div className="relative w-full aspect-[16/10] md:aspect-auto md:absolute md:inset-0 md:h-full overflow-hidden bg-slate-950 shrink-0">
+                  <ProjectMediaSlider
+                    photos={project.photos || []}
+                    fallbackImage={getProjectImage(project, idx)}
+                    title={project.title || 'Project Preview'}
+                    tag={project.tag || project.category || ''}
+                    skills={project.skills || []}
+                    isCurrentSlide={isCurrent}
+                    isAdmin={isAdmin}
+                    projectId={project.id}
+                    uploadingStatus={uploading[project.id]}
+                    onUploadPhotos={handleUploadPhotos}
+                    onRemovePhoto={handleRemovePhoto}
+                    onReorderPhotos={handleReorderPhotos}
+                  />
 
-                {/* Soft gradient overlay — keeps screenshot bright & clear while ensuring text contrast */}
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/25 to-transparent pointer-events-none z-10" />
-                <div className="absolute inset-0 bg-gradient-to-r from-slate-950/55 via-transparent to-transparent pointer-events-none z-10" />
+                  {/* Desktop contrast scrim — ensures legible copy over light project UIs */}
+                  <div className="hidden md:block absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/75 via-45% to-slate-950/15 pointer-events-none z-10" />
+                  <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/35 to-transparent pointer-events-none z-10" />
+                </div>
 
                 {/* Scanning / Uploading Status Overlay */}
                 {Boolean(uploading[project.id]) && (
@@ -304,33 +338,6 @@ export default function ProjectsShowcase({ isAdmin = false }) {
             );
           })}
         </motion.div>
-
-        {/* ─── Navigation Arrow Buttons (Theme-Adaptive) ─── */}
-        <motion.button
-          disabled={index === 0}
-          aria-label="Previous project"
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
-          className={`absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center backdrop-blur-md transition-colors z-30 ${index === 0
-              ? 'opacity-20 cursor-not-allowed bg-black/40 text-slate-500 border border-white/5'
-              : 'bg-white dark:bg-slate-950/70 text-slate-900 dark:text-white border-2 border-slate-200 dark:border-white/20 hover:bg-sky-50 hover:text-sky-700 hover:border-sky-400 shadow-xl hover:scale-105 active:scale-95 cursor-pointer'
-            }`}
-          title="Previous Project"
-        >
-          <ChevronLeft size={20} />
-        </motion.button>
-
-        <motion.button
-          disabled={index === displayedProjects.length - 1}
-          aria-label="Next project"
-          onClick={() => setIndex((i) => Math.min(displayedProjects.length - 1, i + 1))}
-          className={`absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center backdrop-blur-md transition-colors z-30 ${index === displayedProjects.length - 1
-              ? 'opacity-20 cursor-not-allowed bg-black/40 text-slate-500 border border-white/5'
-              : 'bg-white dark:bg-slate-950/70 text-slate-900 dark:text-white border-2 border-slate-200 dark:border-white/20 hover:bg-sky-50 hover:text-sky-700 hover:border-sky-400 shadow-xl hover:scale-105 active:scale-95 cursor-pointer'
-            }`}
-          title="Next Project"
-        >
-          <ChevronRight size={20} />
-        </motion.button>
       </div>
 
       <ProjectThumbnailsBar

@@ -13,6 +13,7 @@ import ResumeUploadModal from './ResumeUploadModal';
 import ResumeViewerOverlay from './ResumeViewerOverlay';
 import { subscribeToActiveResume } from '../utils/resumeDb';
 import { ensureAbsoluteUrl } from '../utils/imageUtils';
+import { normalizeSocialLinks } from '../utils/defaultConfig';
 import { HeroScaffold } from './common/LoadingScaffold';
 import { DynamicSocialIcon } from './hero/DynamicSocialIcon';
 import HeroAvatarFrame from './hero/HeroAvatarFrame';
@@ -95,12 +96,7 @@ export default function HomeHero({
   const btnPrimaryText = config.heroBtnPrimaryText || "View Projects";
   const btnSecondaryText = config.heroBtnSecondaryText || "Download CV";
   const cvUrl = config.heroCvUrl || "/assets/recovered/resumes/Lamera_Resume.pdf";
-  const socials = Array.isArray(config.heroSocials) && config.heroSocials.length > 0 
-    ? config.heroSocials 
-    : [
-        { id: '1', url: 'https://github.com', label: 'GitHub Profile' },
-        { id: '2', url: 'https://linkedin.com', label: 'LinkedIn Profile' }
-      ];
+  const socials = normalizeSocialLinks(config.heroSocials);
 
   // ─── Word Highlighter Parser ─────────────────────────────────────────────────
   const normalizeWord = (w) => w.replace(/[.,/#!$%^&*;:{}=\-_`~()]/g, '').trim().toUpperCase();

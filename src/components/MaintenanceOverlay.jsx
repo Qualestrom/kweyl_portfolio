@@ -1,30 +1,64 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Wrench } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  FileText,
+  Mail,
+  Copy,
+  Check,
+  ArrowUpRight,
+} from 'lucide-react';
 import { useMainframe } from '../context/MainframeContext';
 import { DynamicSocialIcon } from './HomeHero';
-import { ensureAbsoluteUrl } from '../utils/imageUtils';
+import ResumeViewerOverlay from './ResumeViewerOverlay';
+import { subscribeToActiveResume } from '../utils/resumeDb';
+import { ensureAbsoluteUrl, resolveAssetUrl } from '../utils/imageUtils';
+import { normalizeSocialLinks, DEFAULT_CONFIG } from '../utils/defaultConfig';
 import './MaintenanceOverlay.css';
+
+const PRIMARY_EMAIL = 'chrislamera0408@gmail.com';
 
 export default function MaintenanceOverlay({ config = {} }) {
   const { triggerMainframeAccess } = useMainframe();
   const konamiIndexRef = useRef(0);
-  const navigate = useNavigate();
+  const copyTimerRef = useRef(null);
 
-  const socials = Array.isArray(config.heroSocials) && config.heroSocials.length > 0 
-    ? config.heroSocials 
-    : [
-        { id: '1', url: 'https://github.com', label: 'GitHub' },
-        { id: '2', url: 'https://linkedin.com', label: 'LinkedIn' }
-      ];
+  const [activeResumeData, setActiveResumeData] = useState(null);
+  const [isResumeViewerOpen, setIsResumeViewerOpen] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+
+  const socials = normalizeSocialLinks(config.heroSocials);
+  const profileImage = resolveAssetUrl(config.heroProfileImage || DEFAULT_CONFIG.heroProfileImage);
+  const cvUrl = resolveAssetUrl(config.heroCvUrl || DEFAULT_CONFIG.heroCvUrl);
+
+  // Sync active uploaded resume so recruiters can still inspect or download it during maintenance
+  useEffect(() => {
+    const unsub = subscribeToActiveResume((data) => {
+      if (data) setActiveResumeData(data);
+    });
+    return () => {
+      unsub?.();
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   // Secret Konami Code Handler (↑ ↑ ↓ ↓ ← → ← → B A Enter)
   useEffect(() => {
-    const konamiCode = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a', 'enter'];
+    const konamiCode = [
+      'arrowup',
+      'arrowup',
+      'arrowdown',
+      'arrowdown',
+      'arrowleft',
+      'arrowright',
+      'arrowleft',
+      'arrowright',
+      'b',
+      'a',
+      'enter',
+    ];
 
     const handleKeyDown = (e) => {
-      const pressedKey = e.key.toLowerCase();
+      const pressedKey = (e.key || '').toLowerCase();
       const expectedKey = konamiCode[konamiIndexRef.current];
 
       if (pressedKey === expectedKey) {
@@ -44,71 +78,150 @@ export default function MaintenanceOverlay({ config = {} }) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [navigate]);
+  }, [triggerMainframeAccess]);
+
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(PRIMARY_EMAIL);
+      setCopiedEmail(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedEmail(false), 2400);
+    } catch (_) {
+      // Clipboard API unavailable
+    }
+  };
 
   return (
-    <div className="maintenance-viewport">
-      {/* Background ambient lighting */}
-      <div className="maintenance-ambient-glow" />
-      <div className="maintenance-ambient-grid" />
+    <>
+      <main className="maintenance-viewport">
+        <div className="maintenance-ambient-glow" aria-hidden="true" />
+        <div className="maintenance-ambient-grid" aria-hidden="true" />
 
-      <motion.div 
-        className="maintenance-panel"
-        initial={{ opacity: 0, scale: 0.9, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-      >
-        {/* Status Badge */}
-        <div className="maintenance-beacon-badge">
-          <span className="maintenance-beacon-dot" />
-          <span className="maintenance-beacon-text">System Calibration Active</span>
-        </div>
-
-        {/* Animated Cyber Core Icon */}
-        <div className="maintenance-graphic-wrapper">
-          <div className="maintenance-pulse-ring-1" />
-          <div className="maintenance-pulse-ring-2" />
-          <div className="maintenance-core-circle">
-            <Wrench size={32} className="maintenance-core-icon" />
+        <motion.section
+          className="maintenance-panel"
+          aria-labelledby="maintenance-title"
+          initial={{ opacity: 0, y: 18, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {/* Status Pills */}
+          <div className="maintenance-status-row">
+            <span className="maintenance-status-pill maintenance-status-pill--amber">
+              <span className="maintenance-beacon-dot" aria-hidden="true" />
+              <span>Upgrading Portfolio</span>
+            </span>
+            <span className="maintenance-status-pill maintenance-status-pill--emerald">
+              <span className="maintenance-ready-dot" aria-hidden="true" />
+              <span>Open to Work</span>
+            </span>
           </div>
-        </div>
 
-        {/* Headline */}
-        <h1 className="maintenance-headline">
-          PORTFOLIO UNDER <span className="maintenance-highlight">MAINTENANCE</span>
-        </h1>
+          {/* Identity Header */}
+          <div className="maintenance-identity">
+            <img
+              src={profileImage}
+              alt="Christopher Lamera"
+              width={56}
+              height={56}
+              className="maintenance-avatar"
+            />
+            <div className="maintenance-identity-copy">
+              <div className="maintenance-name">Christopher Lamera</div>
+              <div className="maintenance-role">
+                Full-Stack &amp; Mobile Developer &middot; React, TypeScript, React Native, Supabase
+              </div>
+            </div>
+          </div>
 
-        {/* Description */}
-        <p className="maintenance-desc">
-          I am currently deploying new features, optimizing architecture, and updating project case studies. The portfolio will be back online shortly.
-        </p>
+          {/* Headline */}
+          <h1 id="maintenance-title" className="maintenance-headline">
+            Refreshing the <span className="maintenance-highlight">Experience</span>
+          </h1>
 
-        {/* Social / Contact Direct Links */}
-        <div className="maintenance-contact-section">
-          <div className="maintenance-contact-label">Get in touch while systems update:</div>
-          <div className="maintenance-socials-row">
-            {socials.map((link) => (
+          {/* Clear Recruiter Context */}
+          <p className="maintenance-desc">
+            I&apos;m currently migrating the site to a faster classic-scroll layout and refining
+            project case studies. While updates are underway, you can inspect my resume or reach
+            out directly below.
+          </p>
+
+          {/* Primary Actions */}
+          <div className="maintenance-actions">
+            <button
+              type="button"
+              onClick={() => setIsResumeViewerOpen(true)}
+              className="maintenance-btn-primary"
+            >
+              <FileText size={17} aria-hidden="true" />
+              <span>View / Download Resume</span>
+            </button>
+
+            <div className="maintenance-email-group">
               <a
-                key={link.id || link.url}
-                href={ensureAbsoluteUrl(link.url)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="maintenance-social-btn"
-                aria-label={link.label || link.url}
-                title={link.label || link.url}
+                href={`mailto:${PRIMARY_EMAIL}`}
+                className="maintenance-btn-secondary"
               >
-                <DynamicSocialIcon url={link.url} size={18} />
-                <span>{link.label || 'Profile'}</span>
+                <Mail size={16} aria-hidden="true" />
+                <span>Email Me</span>
               </a>
-            ))}
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                className="maintenance-btn-copy"
+                aria-label={`Copy email address ${PRIMARY_EMAIL}`}
+                title={`Copy ${PRIMARY_EMAIL}`}
+              >
+                {copiedEmail ? (
+                  <>
+                    <Check size={15} className="maintenance-copy-check" aria-hidden="true" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={15} aria-hidden="true" />
+                    <span>Copy Email</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
-        </div>
 
-        {/* Clean Centered Footer */}
-        <div className="maintenance-footer">
-          <span className="maintenance-footer-credit">&bull; Christopher Lamera &bull;</span>
-        </div>
-      </motion.div>
-    </div>
+          {/* Verified Social Links */}
+          <div className="maintenance-contact-section">
+            <div className="maintenance-contact-label">Profiles &amp; Code</div>
+            <div className="maintenance-socials-row">
+              {socials.map((link) => (
+                <a
+                  key={link.id || link.url}
+                  href={ensureAbsoluteUrl(link.url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="maintenance-social-btn"
+                  aria-label={link.label || link.url}
+                  title={link.label || link.url}
+                >
+                  <DynamicSocialIcon url={link.url} size={16} />
+                  <span>{link.label || 'Profile'}</span>
+                  <ArrowUpRight size={13} className="maintenance-social-arrow" aria-hidden="true" />
+                </a>
+              ))}
+            </div>
+          </div>
+
+          {/* Footer */}
+          <footer className="maintenance-footer">
+            <span>Santa Rosa, Laguna, PH &middot; Remote-Ready</span>
+            <span>Christopher Lamera</span>
+          </footer>
+        </motion.section>
+      </main>
+
+      <ResumeViewerOverlay
+        isOpen={isResumeViewerOpen}
+        onClose={() => setIsResumeViewerOpen(false)}
+        resumeData={activeResumeData}
+        defaultCvUrl={cvUrl}
+      />
+    </>
   );
 }

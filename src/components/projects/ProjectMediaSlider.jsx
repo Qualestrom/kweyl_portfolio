@@ -176,56 +176,56 @@ export default function ProjectMediaSlider({
         )}
       </AnimatePresence>
 
-      {/* Multiple Photos Controls (Mini Navigation Arrows on Hover & Dots Counter) */}
+      {/* Multiple Photos Controls (Top-Right Compact Bar — Non-Colliding on Mobile & Desktop) */}
       {totalPhotos > 1 && (
-        <>
-          {/* Left / Right mini navigation buttons */}
-          <div className="absolute inset-y-0 left-3 right-3 flex items-center justify-between pointer-events-none z-30 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-            <button
-              type="button"
-              onClick={handlePrevPhoto}
-              aria-label="Previous photo"
-              className="pointer-events-auto w-8 h-8 rounded-full bg-slate-950/80 hover:bg-slate-900 text-white border border-white/20 flex items-center justify-center shadow-lg transition-transform active:scale-95 cursor-pointer backdrop-blur-md"
-              title="Previous Photo"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={handleNextPhoto}
-              aria-label="Next photo"
-              className="pointer-events-auto w-8 h-8 rounded-full bg-slate-950/80 hover:bg-slate-900 text-white border border-white/20 flex items-center justify-center shadow-lg transition-transform active:scale-95 cursor-pointer backdrop-blur-md"
-              title="Next Photo"
-            >
-              <ChevronRight size={16} />
-            </button>
+        <div
+          className="absolute top-3 right-3 z-30 flex items-center gap-1 px-1.5 py-1 rounded-full bg-slate-950/90 border border-white/20 backdrop-blur-md shadow-lg pointer-events-auto select-none"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={handlePrevPhoto}
+            aria-label="Previous photo"
+            className="w-6 h-6 rounded-full flex items-center justify-center text-slate-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-400"
+            title="Previous Photo"
+          >
+            <ChevronLeft size={14} />
+          </button>
+
+          <Images size={12} className="text-sky-400 shrink-0 mx-0.5" aria-hidden="true" />
+
+          <div className="flex items-center gap-1 px-0.5">
+            {photos.map((_, pIdx) => (
+              <button
+                key={pIdx}
+                type="button"
+                aria-label={`View photo ${pIdx + 1} of ${totalPhotos}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPhotoIndex(pIdx);
+                }}
+                className={`h-1.5 rounded-full transition-colors duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-400 ${
+                  pIdx === photoIndex ? 'w-4 bg-sky-400' : 'w-1.5 bg-white/40 hover:bg-white/75'
+                }`}
+                title={`View photo ${pIdx + 1} of ${totalPhotos}`}
+              />
+            ))}
           </div>
 
-          {/* Photo Dots & Counter Badge */}
-          <div className="absolute top-3.5 right-3.5 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/85 border border-white/15 backdrop-blur-md shadow-md pointer-events-auto select-none">
-            <Images size={12} className="text-sky-400" />
-            <div className="flex items-center gap-1">
-              {photos.map((_, pIdx) => (
-                <button
-                  key={pIdx}
-                  type="button"
-                  aria-label={`View photo ${pIdx + 1} of ${totalPhotos}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPhotoIndex(pIdx);
-                  }}
-                  className={`h-1.5 rounded-full transition-colors duration-300 cursor-pointer ${
-                    pIdx === photoIndex ? 'w-4 bg-sky-400' : 'w-1.5 bg-white/40 hover:bg-white/70'
-                  }`}
-                  title={`View photo ${pIdx + 1} of ${totalPhotos}`}
-                />
-              ))}
-            </div>
-            <span className="text-[10px] font-mono text-slate-300 font-bold ml-1 tabular-nums">
-              {photoIndex + 1}/{totalPhotos}
-            </span>
-          </div>
-        </>
+          <span className="text-[10px] font-mono text-slate-200 font-bold mx-0.5 tabular-nums">
+            {photoIndex + 1}/{totalPhotos}
+          </span>
+
+          <button
+            type="button"
+            onClick={handleNextPhoto}
+            aria-label="Next photo"
+            className="w-6 h-6 rounded-full flex items-center justify-center text-slate-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-400"
+            title="Next Photo"
+          >
+            <ChevronRight size={14} />
+          </button>
+        </div>
       )}
 
       {/* Admin Photo Management Controls (Top Left) */}

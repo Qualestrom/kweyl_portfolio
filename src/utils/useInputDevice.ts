@@ -1,11 +1,22 @@
 import { useState, useEffect } from 'react';
 
+export interface InputDeviceInfo {
+  isTouch: boolean;
+  hasHover: boolean;
+  isFinePointer: boolean;
+  isMobile: boolean;
+  isTablet: boolean;
+  isDesktop: boolean;
+  width: number;
+  height: number;
+}
+
 /**
  * useInputDevice — Hook detecting input modalities (touch vs pointer) and screen breakpoints.
  * Reactive to resize and capability changes (e.g. plugging in a mouse, tablet orientation change).
  */
-export default function useInputDevice() {
-  const [deviceInfo, setDeviceInfo] = useState(() => {
+export default function useInputDevice(): InputDeviceInfo {
+  const [deviceInfo, setDeviceInfo] = useState<InputDeviceInfo>(() => {
     if (typeof window === 'undefined') {
       return {
         isTouch: false,

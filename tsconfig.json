@@ -21,7 +21,7 @@
     "allowJs": true,
 
     /* Paths */
-    "baseUrl": ".",
+    "types": ["vite/client"],
     "paths": {
       "@/*": ["./src/*"]
     }

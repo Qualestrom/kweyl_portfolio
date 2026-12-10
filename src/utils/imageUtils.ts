@@ -1,15 +1,45 @@
+export type LinkIconType =
+  | 'mail'
+  | 'github'
+  | 'linkedin'
+  | 'twitter'
+  | 'instagram'
+  | 'youtube'
+  | 'discord'
+  | 'facebook'
+  | 'twitch'
+  | 'figma'
+  | 'dribbble'
+  | 'gitlab'
+  | 'codepen'
+  | 'telegram'
+  | 'blog'
+  | 'whatsapp'
+  | 'threads'
+  | 'reddit'
+  | 'behance'
+  | 'phone'
+  | 'globe';
+
+export type ImageOrientation = 'portrait' | 'landscape';
+
 /**
  * Compresses an image file client-side using an HTML5 Canvas.
  * Keeps output under 100KB for fast storage and loading.
  */
-export async function compressImageFile(file, maxWidth = 800, maxHeight = 800, quality = 0.82) {
+export async function compressImageFile(
+  file: Blob,
+  maxWidth = 800,
+  maxHeight = 800,
+  quality = 0.82
+): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!file) {
       return reject(new Error('No file provided'));
     }
 
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = (e: ProgressEvent<FileReader>) => {
       const img = new Image();
       img.onload = () => {
         let width = img.width;
@@ -33,6 +63,9 @@ export async function compressImageFile(file, maxWidth = 800, maxHeight = 800, q
         canvas.height = height;
 
         const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          return reject(new Error('Canvas 2D context is unavailable'));
+        }
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, width, height);
@@ -51,7 +84,7 @@ export async function compressImageFile(file, maxWidth = 800, maxHeight = 800, q
         resolve(jpegDataUrl);
       };
       img.onerror = (err) => reject(err);
-      img.src = e.target.result;
+      img.src = String(e.target?.result || '');
     };
     reader.onerror = (err) => reject(err);
     reader.readAsDataURL(file);
@@ -61,7 +94,7 @@ export async function compressImageFile(file, maxWidth = 800, maxHeight = 800, q
 /**
  * Returns icon classification from a URL
  */
-export function getLinkIconType(rawUrl = '') {
+export function getLinkIconType(rawUrl = ''): LinkIconType {
   if (!rawUrl) return 'globe';
   const url = rawUrl.toLowerCase().trim();
 
@@ -132,9 +165,10 @@ export function getLinkIconType(rawUrl = '') {
 /**
  * Ensures a URL has a protocol (https:// or mailto:) so it does not resolve relatively
  */
-export function ensureAbsoluteUrl(rawUrl = '') {
+export function ensureAbsoluteUrl(rawUrl = ''): string {
   if (!rawUrl) return '#';
   const trimmed = rawUrl.trim();
+  if (!trimmed) return '#';
   if (trimmed.startsWith('mailto:') || trimmed.startsWith('tel:')) {
     return trimmed;
   }
@@ -148,7 +182,7 @@ export function ensureAbsoluteUrl(rawUrl = '') {
  * Detects the orientation of an image from its URL.
  * Returns 'portrait' if height > width, otherwise 'landscape'.
  */
-export function detectImageOrientation(imageUrl) {
+export function detectImageOrientation(imageUrl: string): Promise<ImageOrientation> {
   return new Promise((resolve) => {
     if (!imageUrl) return resolve('landscape');
     const img = new Image();
@@ -164,7 +198,7 @@ export function detectImageOrientation(imageUrl) {
  * Resolves an asset URL. If it's a locked Firebase Storage URL,
  * gracefully routes to the recovered local asset.
  */
-export function resolveAssetUrl(url = '') {
+export function resolveAssetUrl(url = ''): string {
   if (!url || typeof url !== 'string') return url;
 
   if (url.includes('firebasestorage.googleapis.com')) {
@@ -188,6 +222,10 @@ export function resolveAssetUrl(url = '') {
     if (decoded.includes('Lamera_Resume') || decoded.includes('Resume.pdf')) return '/assets/recovered/resumes/Lamera_Resume.pdf';
   }
 
+  // Remap legacy local recovered project PNG paths to their WebP counterparts
+  if (url.includes('/assets/recovered/projects/') && /\.png(?:[?#].*)?$/i.test(url)) {
+    return url.replace(/\.png(?=[?#]|$)/i, '.webp');
+  }
+
   return url;
 }
-

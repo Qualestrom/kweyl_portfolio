@@ -127,9 +127,9 @@ async function main() {
   
   // Stellar-Cryo CMS
   const stellarPhotos = [
-    uploadedUrls['Screenshot_2026-09-06_112431.png'],
-    uploadedUrls['Screenshot_2026-09-06_112550.png'],
-    uploadedUrls['Screenshot_2026-09-06_112739.png']
+    uploadedUrls['Screenshot_2026-09-06_112431.webp'],
+    uploadedUrls['Screenshot_2026-09-06_112550.webp'],
+    uploadedUrls['Screenshot_2026-09-06_112739.webp']
   ].filter(Boolean);
   if (stellarPhotos.length > 0) {
     await supabase.from('projects').update({ photos: stellarPhotos }).eq('id', '4qZN2lGENZnbe2gBZtNy');
@@ -138,10 +138,10 @@ async function main() {
 
   // CREOSIM-MECHA
   const creoPhotos = [
-    uploadedUrls['Screenshot_2026-08-29_213630.png'],
-    uploadedUrls['image_(1).png'],
-    uploadedUrls['image_(2).png'],
-    uploadedUrls['image.png']
+    uploadedUrls['Screenshot_2026-08-29_213630.webp'],
+    uploadedUrls['image_(1).webp'],
+    uploadedUrls['image_(2).webp'],
+    uploadedUrls['image.webp']
   ].filter(Boolean);
   if (creoPhotos.length > 0) {
     await supabase.from('projects').update({ photos: creoPhotos }).eq('id', '5');
@@ -150,8 +150,8 @@ async function main() {
 
   // CRADLE
   const cradlePhotos = [
-    uploadedUrls['Screenshot_2026-09-06_101759.png'],
-    uploadedUrls['Screenshot_2026-09-06_101834.png']
+    uploadedUrls['Screenshot_2026-09-06_101759.webp'],
+    uploadedUrls['Screenshot_2026-09-06_101834.webp']
   ].filter(Boolean);
   if (cradlePhotos.length > 0) {
     await supabase.from('projects').update({ photos: cradlePhotos }).eq('id', '8WwyyZQN51XRGUEiJiAC');

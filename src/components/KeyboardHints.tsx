@@ -1,7 +1,11 @@
 import React from 'react';
 import './KeyboardHints.css';
 
-export default function KeyboardHints({ currentSection }) {
+interface KeyboardHintsProps {
+  currentSection: number;
+}
+
+export default function KeyboardHints({ currentSection }: KeyboardHintsProps) {
   const canGoLeft = currentSection > 0;
   const canGoRight = currentSection < 4; // 5 sections total (0 to 4)
 

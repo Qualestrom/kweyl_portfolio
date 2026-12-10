@@ -48,6 +48,8 @@ Available scripts:
 - `npm run dev` — Start the Vite development server.
 - `npm run build` — Build the production bundle into `dist/`.
 - `npm run preview` — Preview the production build locally.
+- `npm run typecheck` — Run TypeScript type checking (`tsc --noEmit`).
+- `npm test` — Run Vitest unit tests.
 
 ## Environment Variables
 

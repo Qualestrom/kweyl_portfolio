@@ -1,13 +1,31 @@
 // Lazy-load pdfjs-dist and worker only when PDF operations are actually requested
-let pdfjsInitPromise = null;
-export async function getPdfJs() {
+type PdfJsLib = typeof import('pdfjs-dist');
+
+export interface RenderedPdfPreview {
+  blob: Blob | null;
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
+export interface PdfCertificateMetadata {
+  title: string;
+  issuer: string;
+  date: string;
+}
+
+export type PdfSource = File | Blob | ArrayBuffer | string;
+
+let pdfjsInitPromise: Promise<PdfJsLib> | null = null;
+
+export async function getPdfJs(): Promise<PdfJsLib> {
   if (!pdfjsInitPromise) {
     pdfjsInitPromise = (async () => {
       const [pdfjsLibModule, workerUrlModule] = await Promise.all([
         import('pdfjs-dist'),
-        import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+        import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
       ]);
-      const pdfjs = pdfjsLibModule.default || pdfjsLibModule;
+      const pdfjs = ((pdfjsLibModule as unknown as { default?: PdfJsLib }).default || pdfjsLibModule) as PdfJsLib;
       if (typeof window !== 'undefined') {
         pdfjs.GlobalWorkerOptions.workerSrc = workerUrlModule.default;
       }
@@ -18,36 +36,37 @@ export async function getPdfJs() {
 }
 
 // In-memory cache for URL-based PDF page-1 previews so each PDF renders only once per session
-const pdfPreviewCache = new Map();
+const pdfPreviewCache = new Map<string, Promise<RenderedPdfPreview>>();
 
 /**
  * Checks whether a given file or URL is a PDF document
  */
-export function isPdfFile(fileOrUrl) {
+export function isPdfFile(fileOrUrl: File | Blob | string | null | undefined): boolean {
   if (!fileOrUrl) return false;
   if (typeof fileOrUrl === 'string') {
     return fileOrUrl.toLowerCase().split('?')[0].endsWith('.pdf');
   }
-  return fileOrUrl.type === 'application/pdf' || fileOrUrl.name?.toLowerCase().endsWith('.pdf');
+  const fileName = 'name' in fileOrUrl && typeof fileOrUrl.name === 'string' ? fileOrUrl.name : '';
+  return fileOrUrl.type === 'application/pdf' || fileName.toLowerCase().endsWith('.pdf');
 }
 
 /**
  * Renders the first page of a PDF File/Blob, ArrayBuffer, or URL string to a high-resolution Image Blob & DataURL
- * @param {File|Blob|ArrayBuffer|string} pdfSource 
- * @param {number} scale Default 2.0 for crisp retina resolution
- * @returns {Promise<{ blob: Blob, dataUrl: string, width: number, height: number }>}
  */
-export async function renderPdfFirstPageToImage(pdfSource, scale = 2.0) {
+export async function renderPdfFirstPageToImage(
+  pdfSource: PdfSource,
+  scale = 2.0
+): Promise<RenderedPdfPreview> {
   const cacheKey = typeof pdfSource === 'string' ? `${pdfSource}::${scale}` : null;
   if (cacheKey && pdfPreviewCache.has(cacheKey)) {
-    return pdfPreviewCache.get(cacheKey);
+    return pdfPreviewCache.get(cacheKey)!;
   }
 
-  const renderPromise = (async () => {
-    let arrayBuffer;
+  const renderPromise = (async (): Promise<RenderedPdfPreview> => {
+    let arrayBuffer: ArrayBuffer;
     if (pdfSource instanceof ArrayBuffer) {
       arrayBuffer = pdfSource;
-    } else if (pdfSource instanceof Blob || pdfSource instanceof File) {
+    } else if (pdfSource instanceof Blob) {
       arrayBuffer = await pdfSource.arrayBuffer();
     } else if (typeof pdfSource === 'string' && pdfSource.trim()) {
       const res = await fetch(pdfSource);
@@ -71,6 +90,9 @@ export async function renderPdfFirstPageToImage(pdfSource, scale = 2.0) {
 
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d', { alpha: false });
+    if (!context) {
+      throw new Error('Canvas 2D context is unavailable');
+    }
     canvas.width = Math.floor(viewport.width);
     canvas.height = Math.floor(viewport.height);
 
@@ -78,14 +100,13 @@ export async function renderPdfFirstPageToImage(pdfSource, scale = 2.0) {
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, canvas.width, canvas.height);
 
-    const renderContext = {
+    await page.render({
+      canvas,
       canvasContext: context,
-      viewport: viewport,
-    };
+      viewport,
+    }).promise;
 
-    await page.render(renderContext).promise;
-
-    return new Promise((resolve) => {
+    return new Promise<RenderedPdfPreview>((resolve) => {
       canvas.toBlob(
         (blob) => {
           resolve({
@@ -111,14 +132,14 @@ export async function renderPdfFirstPageToImage(pdfSource, scale = 2.0) {
 
 /**
  * Smart Scanner: Extracts Certificate Title, Issuer, and Date from PDF text layer
- * @param {File|Blob|ArrayBuffer} pdfSource
- * @returns {Promise<{ title: string, issuer: string, date: string }>}
  */
-export async function extractPdfCertificateMetadata(pdfSource) {
-  let arrayBuffer;
+export async function extractPdfCertificateMetadata(
+  pdfSource: File | Blob | ArrayBuffer
+): Promise<PdfCertificateMetadata> {
+  let arrayBuffer: ArrayBuffer;
   if (pdfSource instanceof ArrayBuffer) {
     arrayBuffer = pdfSource;
-  } else if (pdfSource instanceof Blob || pdfSource instanceof File) {
+  } else if (pdfSource instanceof Blob) {
     arrayBuffer = await pdfSource.arrayBuffer();
   } else {
     return { title: '', issuer: '', date: '' };
@@ -133,11 +154,11 @@ export async function extractPdfCertificateMetadata(pdfSource) {
     const pdf = await loadingTask.promise;
     const page = await pdf.getPage(1);
     const textContent = await page.getTextContent();
-    
+
     // Extract non-empty text items in visual order
     const rawItems = textContent.items
-      .map(item => (typeof item.str === 'string' ? item.str.trim() : ''))
-      .filter(str => str.length > 0);
+      .map((item) => ('str' in item && typeof item.str === 'string' ? item.str.trim() : ''))
+      .filter((str) => str.length > 0);
 
     const fullText = rawItems.join(' ');
 
@@ -146,7 +167,6 @@ export async function extractPdfCertificateMetadata(pdfSource) {
     let scannedDate = '';
 
     // ── 1. Smart Title Detection ──────────────────────────────────────────────
-    // Check for phrases leading into the title
     const completionTriggers = [
       /for\s+successfully\s+completing/i,
       /successfully\s+completing/i,
@@ -155,18 +175,20 @@ export async function extractPdfCertificateMetadata(pdfSource) {
       /completed\s+the\s+requirements\s+for/i,
       /certificate\s+of\s+completion\s+in/i,
       /certificate\s+of\s+achievement\s+in/i,
-      /awarded\s+to\s+[a-zA-Z\s]+\s+for/i
+      /awarded\s+to\s+[a-zA-Z\s]+\s+for/i,
     ];
 
     for (let i = 0; i < rawItems.length; i++) {
       const item = rawItems[i];
       for (const trigger of completionTriggers) {
         if (trigger.test(item)) {
-          // The title is typically the very next line (or lines)
           if (i + 1 < rawItems.length) {
             let candidate = rawItems[i + 1];
-            // If the line is short and followed by another, join them
-            if (candidate.length < 25 && i + 2 < rawItems.length && !/offered by|through|date|instructor/i.test(rawItems[i + 2])) {
+            if (
+              candidate.length < 25 &&
+              i + 2 < rawItems.length &&
+              !/offered by|through|date|instructor/i.test(rawItems[i + 2])
+            ) {
               candidate = `${candidate} ${rawItems[i + 2]}`;
             }
             if (!/offered by|through|date|instructor|signed/i.test(candidate)) {
@@ -181,7 +203,8 @@ export async function extractPdfCertificateMetadata(pdfSource) {
 
     // Fallback title detection: look for prominent certification keywords
     if (!scannedTitle) {
-      const certKeywords = /\b(CCNA|CCNP|AWS|Google Cloud|Certified|Specialization|Solutions Architect|Developer|Engineer|Administrator|Associate|Professional|Full Stack|React|Flutter|Python|JavaScript)\b/i;
+      const certKeywords =
+        /\b(CCNA|CCNP|AWS|Google Cloud|Certified|Specialization|Solutions Architect|Developer|Engineer|Administrator|Associate|Professional|Full Stack|React|Flutter|Python|JavaScript)\b/i;
       for (const item of rawItems) {
         if (certKeywords.test(item) && item.length > 4 && item.length < 90) {
           if (!/this certificate|is awarded to|for successfully/i.test(item)) {
@@ -193,7 +216,7 @@ export async function extractPdfCertificateMetadata(pdfSource) {
     }
 
     // ── 2. Smart Issuer Detection ─────────────────────────────────────────────
-    const knownIssuers = [
+    const knownIssuers: Array<{ name: string; pattern: RegExp }> = [
       { name: 'Cisco Networking Academy', pattern: /cisco\s+networking\s+academy|cisco/i },
       { name: 'Amazon Web Services', pattern: /amazon\s+web\s+services|aws/i },
       { name: 'Google Cloud', pattern: /google\s+cloud|google/i },
@@ -212,7 +235,6 @@ export async function extractPdfCertificateMetadata(pdfSource) {
       { name: 'edX', pattern: /\bedx\b/i },
     ];
 
-    // Priority: Look for recognized organization names
     for (const issuer of knownIssuers) {
       if (issuer.pattern.test(fullText)) {
         scannedIssuer = issuer.name;
@@ -220,7 +242,6 @@ export async function extractPdfCertificateMetadata(pdfSource) {
       }
     }
 
-    // Secondary fallback: Look for "offered by [Organization]" or "issued by [Organization]"
     if (!scannedIssuer) {
       for (const item of rawItems) {
         const match = item.match(/(?:offered by|issued by|presented by)\s+([A-Za-z0-9\s&,.-]+)/i);
@@ -232,9 +253,10 @@ export async function extractPdfCertificateMetadata(pdfSource) {
     }
 
     // ── 3. Smart Date Detection ───────────────────────────────────────────────
-    // Check for full dates e.g. "28 May 2025", "May 28, 2025", "28/05/2025"
-    const fullDateRegex = /\b(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.?\s+\d{4})\b/i;
-    const monthYearRegex = /\b((?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.?\s+\d{4})\b/i;
+    const fullDateRegex =
+      /\b(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.?\s+\d{4})\b/i;
+    const monthYearRegex =
+      /\b((?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.?\s+\d{4})\b/i;
     const isoDateRegex = /\b(\d{4}[-/.]\d{2}[-/.]\d{2})\b/;
     const yearRegex = /\b(20\d{2})\b/;
 
@@ -250,7 +272,6 @@ export async function extractPdfCertificateMetadata(pdfSource) {
         if (isoMatch) {
           scannedDate = isoMatch[1].trim();
         } else {
-          // Check for lines near "Completion Date" or "Date"
           for (let i = 0; i < rawItems.length; i++) {
             if (/completion\s+date|issue\s+date|date\s+issued/i.test(rawItems[i])) {
               if (i > 0 && yearRegex.test(rawItems[i - 1])) {

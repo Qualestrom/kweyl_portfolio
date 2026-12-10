@@ -1,7 +1,23 @@
-import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useRef, useCallback, useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-const MainframeContext = createContext({
+export interface MainframeContextValue {
+  isAccessingMainframe: boolean;
+  mainframeProgress: number;
+  isReturning: boolean;
+  returnProgress: number;
+  triggerMainframeAccess: () => void;
+  triggerReturnToPortfolio: () => void;
+}
+
+declare global {
+  interface Window {
+    __triggerMainframeAccess?: () => void;
+    __triggerReturnToPortfolio?: () => void;
+  }
+}
+
+const MainframeContext = createContext<MainframeContextValue>({
   isAccessingMainframe: false,
   mainframeProgress: 0,
   isReturning: false,
@@ -10,15 +26,15 @@ const MainframeContext = createContext({
   triggerReturnToPortfolio: () => {},
 });
 
-export const useMainframe = () => useContext(MainframeContext);
+export const useMainframe = (): MainframeContextValue => useContext(MainframeContext);
 
-export function MainframeProvider({ children }) {
+export function MainframeProvider({ children }: { children: ReactNode }) {
   const [isAccessingMainframe, setIsAccessingMainframe] = useState(false);
   const [mainframeProgress, setMainframeProgress] = useState(0);
   const [isReturning, setIsReturning] = useState(false);
   const [returnProgress, setReturnProgress] = useState(0);
 
-  const animFrameRef = useRef(null);
+  const animFrameRef = useRef<number | null>(null);
   const navigate = useNavigate();
 
   // Trigger: Public Portfolio -> Admin (Moon flies to center, rotates to Dark Side Logic Core, then docks to Admin)
@@ -30,7 +46,7 @@ export function MainframeProvider({ children }) {
     const DURATION = 2300; // ms: cinematic orbital flight directly in front of Dark Side
     const startTime = performance.now();
 
-    const animate = (now) => {
+    const animate = (now: number) => {
       const elapsed = now - startTime;
       const progress = Math.min(1, Math.max(0, elapsed / DURATION));
       setMainframeProgress(progress);
@@ -59,7 +75,7 @@ export function MainframeProvider({ children }) {
     const DURATION = 1600; // ms: reverse orbital departure back to Light Side
     const startTime = performance.now();
 
-    const animate = (now) => {
+    const animate = (now: number) => {
       const elapsed = now - startTime;
       const progress = Math.min(1, Math.max(0, elapsed / DURATION));
       setReturnProgress(progress);

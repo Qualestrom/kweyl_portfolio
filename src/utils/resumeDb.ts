@@ -2,10 +2,29 @@ import { supabase, isSupabaseConfigured, uploadToSupabaseStorage, deleteFromSupa
 import { renderPdfFirstPageToImage, isPdfFile } from './pdfUtils';
 import { compressImageFile, resolveAssetUrl } from './imageUtils';
 
+export interface ResumeRecord {
+  name: string;
+  size: string;
+  fileType: string;
+  fileUrl: string;
+  storagePath?: string;
+  previewUrl?: string;
+  uploadedAt: string;
+}
+
+export interface ProcessedResumeFile {
+  name: string;
+  size: string;
+  rawSize: number;
+  fileType: string;
+  previewUrl: string;
+  file: File;
+}
+
 /**
  * Format bytes to readable size (e.g. "245 KB")
  */
-export function formatFileSize(bytes) {
+export function formatFileSize(bytes: number): string {
   if (!bytes || bytes === 0) return '0 B';
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB'];
@@ -16,10 +35,10 @@ export function formatFileSize(bytes) {
 /**
  * Convert File to Data URL (base64)
  */
-export function fileToDataUrl(file) {
+export function fileToDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
+    reader.onload = () => resolve(String(reader.result || ''));
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
@@ -28,7 +47,7 @@ export function fileToDataUrl(file) {
 /**
  * Fetch the active resume from Supabase, localStorage cache, or local fallback
  */
-export async function getActiveResume() {
+export async function getActiveResume(): Promise<ResumeRecord> {
   // 1. Try Supabase config table first
   if (isSupabaseConfigured && supabase) {
     try {
@@ -38,10 +57,11 @@ export async function getActiveResume() {
         .eq('id', 'resume')
         .single();
 
-      if (!error && data?.data) {
-        const resumeData = {
-          ...data.data,
-          fileUrl: resolveAssetUrl(data.data.fileUrl)
+      const record = (data as { data?: ResumeRecord } | null)?.data;
+      if (!error && record) {
+        const resumeData: ResumeRecord = {
+          ...record,
+          fileUrl: resolveAssetUrl(record.fileUrl),
         };
         try { localStorage.setItem('portfolio_active_resume', JSON.stringify(resumeData)); } catch (_) {}
         return resumeData;
@@ -55,10 +75,10 @@ export async function getActiveResume() {
   try {
     const cached = localStorage.getItem('portfolio_active_resume');
     if (cached) {
-      const parsed = JSON.parse(cached);
+      const parsed = JSON.parse(cached) as ResumeRecord;
       return {
         ...parsed,
-        fileUrl: resolveAssetUrl(parsed.fileUrl)
+        fileUrl: resolveAssetUrl(parsed.fileUrl),
       };
     }
   } catch (_) {}
@@ -70,14 +90,14 @@ export async function getActiveResume() {
     fileType: 'application/pdf',
     fileUrl: '/assets/recovered/resumes/Lamera_Resume.pdf',
     previewUrl: '',
-    uploadedAt: new Date().toISOString()
+    uploadedAt: new Date().toISOString(),
   };
 }
 
 /**
  * Subscribe to real-time changes of the active resume via Supabase Realtime
  */
-export function subscribeToActiveResume(onUpdate) {
+export function subscribeToActiveResume(onUpdate: (data: ResumeRecord) => void): () => void {
   let isActive = true;
 
   getActiveResume()
@@ -90,7 +110,7 @@ export function subscribeToActiveResume(onUpdate) {
       console.warn('Initial active resume fetch notice:', err);
     });
 
-  let channel = null;
+  let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
   if (isSupabaseConfigured && supabase) {
     channel = supabase
       .channel('config-resume-changes')
@@ -98,11 +118,11 @@ export function subscribeToActiveResume(onUpdate) {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'config', filter: 'id=eq.resume' },
         (payload) => {
-          const nextData = payload.new?.data;
+          const nextData = (payload.new as { data?: ResumeRecord } | undefined)?.data;
           if (!isActive || !nextData) return;
-          const resumeData = {
+          const resumeData: ResumeRecord = {
             ...nextData,
-            fileUrl: resolveAssetUrl(nextData.fileUrl)
+            fileUrl: resolveAssetUrl(nextData.fileUrl),
           };
           try { localStorage.setItem('portfolio_active_resume', JSON.stringify(resumeData)); } catch (_) {}
           onUpdate(resumeData);
@@ -122,7 +142,7 @@ export function subscribeToActiveResume(onUpdate) {
 /**
  * Process and generate preview for an uploaded file
  */
-export async function processResumeFile(file) {
+export async function processResumeFile(file: File): Promise<ProcessedResumeFile> {
   const isPdf = isPdfFile(file);
   let previewUrl = '';
 
@@ -147,14 +167,18 @@ export async function processResumeFile(file) {
     rawSize: file.size,
     fileType: file.type || (isPdf ? 'application/pdf' : 'application/octet-stream'),
     previewUrl,
-    file
+    file,
   };
 }
 
 /**
  * Save new resume to Supabase Storage and config table (removing old file if present)
  */
-export async function saveResumeToDatabase(fileObj, oldResume = null, onProgress = () => {}) {
+export async function saveResumeToDatabase(
+  fileObj: ProcessedResumeFile,
+  oldResume: ResumeRecord | null = null,
+  onProgress: (status: string) => void = () => {}
+): Promise<ResumeRecord> {
   const { file, name, size, fileType, previewUrl } = fileObj;
 
   if (!isSupabaseConfigured || !supabase) {
@@ -173,14 +197,14 @@ export async function saveResumeToDatabase(fileObj, oldResume = null, onProgress
     }
   }
 
-  const resumePayload = {
+  const resumePayload: ResumeRecord = {
     name,
     size,
     fileType,
     fileUrl: publicUrl,
     storagePath: filePath,
     previewUrl: previewUrl || '',
-    uploadedAt: new Date().toISOString()
+    uploadedAt: new Date().toISOString(),
   };
 
   onProgress('Saving to Supabase database...');
@@ -194,7 +218,7 @@ export async function saveResumeToDatabase(fileObj, oldResume = null, onProgress
     localStorage.setItem('portfolio_active_resume', JSON.stringify(resumePayload));
     const localCfg = localStorage.getItem('portfolio_config');
     if (localCfg) {
-      const parsed = JSON.parse(localCfg);
+      const parsed = JSON.parse(localCfg) as Record<string, unknown>;
       parsed.heroCvUrl = publicUrl;
       parsed.heroCvName = name;
       parsed.heroCvData = resumePayload;

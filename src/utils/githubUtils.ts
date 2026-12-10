@@ -2,6 +2,43 @@
  * Utilities for scanning and fetching metadata from GitHub repositories.
  */
 
+export interface GitHubRepoRef {
+  owner: string;
+  repo: string;
+}
+
+export interface GitHubRepoMetadata {
+  title: string;
+  tag: string;
+  description: string;
+  skills: string[];
+  demoUrl: string;
+  githubUrl: string;
+  status: 'deployed' | 'in-progress';
+  isInferred: boolean;
+}
+
+interface PackageJsonShape {
+  description?: string;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+}
+
+interface GitHubContentItem {
+  name?: string;
+  download_url?: string | null;
+}
+
+interface GitHubRepoApiResponse {
+  name: string;
+  full_name: string;
+  language?: string | null;
+  description?: string | null;
+  homepage?: string | null;
+  topics?: string[];
+}
+
 /**
  * Checks if a given string is a valid GitHub repository URL.
  * Matches formats:
@@ -10,7 +47,7 @@
  * - github.com/owner/repo
  * - git@github.com:owner/repo.git
  */
-export function isGitHubRepoUrl(url) {
+export function isGitHubRepoUrl(url: string): boolean {
   if (!url || typeof url !== 'string') return false;
   const clean = url.trim().replace(/\.git$/, '');
   const pattern = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)(?:\/.*)?$/i;
@@ -19,10 +56,8 @@ export function isGitHubRepoUrl(url) {
 
 /**
  * Parses owner and repo name from a GitHub repository URL.
- * @param {string} url 
- * @returns {{ owner: string, repo: string } | null}
  */
-export function parseGitHubRepoUrl(url) {
+export function parseGitHubRepoUrl(url: string): GitHubRepoRef | null {
   if (!url || typeof url !== 'string') return null;
   const clean = url.trim().replace(/\.git$/, '').replace(/\/+$/, '');
   const pattern = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)(?:\/.*)?$/i;
@@ -39,14 +74,14 @@ export function parseGitHubRepoUrl(url) {
  * e.g., 'ai-analytics-dashboard' -> 'Ai Analytics Dashboard'
  * e.g., 'react_portfolio_v2' -> 'React Portfolio V2'
  */
-export function formatRepoName(name) {
+export function formatRepoName(name: string): string {
   if (!name) return '';
   return name
     .replace(/[-_]+/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .split(' ')
     .filter(Boolean)
-    .map(word => {
+    .map((word) => {
       // Keep acronyms/uppercase if already uppercase
       if (word.length <= 4 && word === word.toUpperCase()) return word;
       return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
@@ -57,17 +92,17 @@ export function formatRepoName(name) {
 /**
  * Common technology frameworks detector from package.json dependencies or files
  */
-function detectTechStackFromPackageJson(pkgJson) {
-  const skills = [];
+function detectTechStackFromPackageJson(pkgJson: PackageJsonShape | null | undefined): string[] {
+  const skills: string[] = [];
   if (!pkgJson) return skills;
 
-  const allDeps = {
+  const allDeps: Record<string, string> = {
     ...(pkgJson.dependencies || {}),
     ...(pkgJson.devDependencies || {}),
     ...(pkgJson.peerDependencies || {}),
   };
 
-  const techMap = [
+  const techMap: Array<{ key: string; name: string }> = [
     { key: 'react', name: 'React' },
     { key: 'next', name: 'Next.js' },
     { key: 'vue', name: 'Vue' },
@@ -110,13 +145,17 @@ function detectTechStackFromPackageJson(pkgJson) {
 /**
  * Infers project description and extra skills from directory contents
  */
-function inferFromContents(files = [], primaryLanguage = '') {
-  const fileNames = files.map(f => (typeof f === 'string' ? f : f.name || '').toLowerCase());
-  const detectedSkills = [];
-  const inferences = [];
+function inferFromContents(
+  files: Array<string | GitHubContentItem> = [],
+  primaryLanguage = ''
+): { inferredDesc: string; detectedSkills: string[] } {
+  const fileNames = files.map((f) => (typeof f === 'string' ? f : f.name || '').toLowerCase());
+  const detectedSkills: string[] = [];
+  const inferences: string[] = [];
 
-  const hasFile = (name) => fileNames.some(f => f === name.toLowerCase() || f.endsWith('/' + name.toLowerCase()));
-  const hasExt = (ext) => fileNames.some(f => f.endsWith(ext.toLowerCase()));
+  const hasFile = (name: string) =>
+    fileNames.some((f) => f === name.toLowerCase() || f.endsWith('/' + name.toLowerCase()));
+  const hasExt = (ext: string) => fileNames.some((f) => f.endsWith(ext.toLowerCase()));
 
   if (hasFile('package.json')) {
     inferences.push('Node.js application');
@@ -174,20 +213,11 @@ function inferFromContents(files = [], primaryLanguage = '') {
  * 1. Fetches repository core info (title, description, topics, homepage, language)
  * 2. Fetches languages breakdown (/languages)
  * 3. If description is sparse, inspects root contents / package.json to infer stack & description
- * 
- * @param {string} rawUrl 
- * @param {(status: string) => void} [onStatus] Optional callback for UI progress
- * @returns {Promise<{
- *   title: string,
- *   tag: string,
- *   description: string,
- *   skills: string[],
- *   demoUrl: string,
- *   githubUrl: string,
- *   isInferred: boolean
- * }>}
  */
-export async function fetchGitHubRepoMetadata(rawUrl, onStatus = () => {}) {
+export async function fetchGitHubRepoMetadata(
+  rawUrl: string,
+  onStatus: (status: string) => void = () => {}
+): Promise<GitHubRepoMetadata> {
   const parsed = parseGitHubRepoUrl(rawUrl);
   if (!parsed) {
     throw new Error('Invalid GitHub repository URL.');
@@ -195,8 +225,8 @@ export async function fetchGitHubRepoMetadata(rawUrl, onStatus = () => {}) {
 
   const { owner, repo } = parsed;
   const canonicalUrl = `https://github.com/${owner}/${repo}`;
-  const headers = {
-    'Accept': 'application/vnd.github+json',
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
   };
 
   onStatus('Fetching repository details...');
@@ -213,15 +243,15 @@ export async function fetchGitHubRepoMetadata(rawUrl, onStatus = () => {}) {
     throw new Error(`GitHub API returned status ${repoRes.status}`);
   }
 
-  const repoData = await repoRes.json();
+  const repoData = (await repoRes.json()) as GitHubRepoApiResponse;
 
   // 2. Fetch language breakdown
   onStatus('Scanning languages & tech stack...');
-  let languagesList = [];
+  let languagesList: string[] = [];
   try {
     const langRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/languages`, { headers });
     if (langRes.ok) {
-      const langData = await langRes.json();
+      const langData = (await langRes.json()) as Record<string, number>;
       // Sort languages by byte count descending
       languagesList = Object.keys(langData).slice(0, 5);
     }
@@ -229,18 +259,16 @@ export async function fetchGitHubRepoMetadata(rawUrl, onStatus = () => {}) {
     console.warn('Could not fetch repo languages:', err);
   }
 
-  let title = formatRepoName(repoData.name);
-  let tag = repoData.language || (languagesList.length > 0 ? languagesList[0] : 'Software Project');
+  const title = formatRepoName(repoData.name);
+  const tag = repoData.language || (languagesList.length > 0 ? languagesList[0] : 'Software Project');
   let description = repoData.description ? repoData.description.trim() : '';
-  let demoUrl = repoData.homepage ? repoData.homepage.trim() : '';
-  
+  const demoUrl = repoData.homepage ? repoData.homepage.trim() : '';
+
   // Combine topics (custom tags set on repo) and languages
   const rawTopics = Array.isArray(repoData.topics) ? repoData.topics : [];
-  const normalizedTopics = rawTopics.map(t => {
-    return formatRepoName(t);
-  });
+  const normalizedTopics = rawTopics.map((t) => formatRepoName(t));
 
-  const skillsSet = new Set([...normalizedTopics, ...languagesList]);
+  const skillsSet = new Set<string>([...normalizedTopics, ...languagesList]);
   let isInferred = false;
 
   // 3. Tier 3: If description is missing, inspect root contents or package.json
@@ -250,20 +278,20 @@ export async function fetchGitHubRepoMetadata(rawUrl, onStatus = () => {}) {
     try {
       const contentsRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents`, { headers });
       if (contentsRes.ok) {
-        const contents = await contentsRes.json();
+        const contents = (await contentsRes.json()) as GitHubContentItem[];
         if (Array.isArray(contents)) {
           // Check for package.json to read details
-          const pkgFile = contents.find(f => f.name && f.name.toLowerCase() === 'package.json');
+          const pkgFile = contents.find((f) => f.name && f.name.toLowerCase() === 'package.json');
           if (pkgFile && pkgFile.download_url) {
             try {
               const pkgRes = await fetch(pkgFile.download_url);
               if (pkgRes.ok) {
-                const pkgJson = await pkgRes.json();
+                const pkgJson = (await pkgRes.json()) as PackageJsonShape;
                 if (pkgJson.description && typeof pkgJson.description === 'string' && pkgJson.description.trim()) {
                   description = pkgJson.description.trim();
                 }
                 const pkgSkills = detectTechStackFromPackageJson(pkgJson);
-                pkgSkills.forEach(s => skillsSet.add(s));
+                pkgSkills.forEach((s) => skillsSet.add(s));
               }
             } catch (err) {
               console.warn('Could not parse package.json:', err);
@@ -272,9 +300,9 @@ export async function fetchGitHubRepoMetadata(rawUrl, onStatus = () => {}) {
 
           // If still no description, infer from directory files
           if (!description) {
-            const { inferredDesc, detectedSkills } = inferFromContents(contents, repoData.language);
+            const { inferredDesc, detectedSkills } = inferFromContents(contents, repoData.language || '');
             description = inferredDesc;
-            detectedSkills.forEach(s => skillsSet.add(s));
+            detectedSkills.forEach((s) => skillsSet.add(s));
           }
         }
       }

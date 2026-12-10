@@ -154,7 +154,7 @@ VALUES
     'https://github.com/Qualestrom/kweyl_portfolio',
     'https://kweyl-portfolio.me/',
     'deployed',
-    '["/assets/recovered/projects/Screenshot 2026-09-06 112431.png", "/assets/recovered/projects/Screenshot 2026-09-06 112550.png", "/assets/recovered/projects/Screenshot 2026-09-06 112739.png"]'::jsonb,
+    '["/assets/recovered/projects/Screenshot 2026-09-06 112431.webp", "/assets/recovered/projects/Screenshot 2026-09-06 112550.webp", "/assets/recovered/projects/Screenshot 2026-09-06 112739.webp"]'::jsonb,
     false,
     2
   ),
@@ -168,7 +168,7 @@ VALUES
     '',
     'https://creotec-mechalab-x.vercel.app',
     'confidential',
-    '["/assets/recovered/projects/Screenshot 2026-08-29 213630.png", "/assets/recovered/projects/image (1).png", "/assets/recovered/projects/image (2).png", "/assets/recovered/projects/image.png"]'::jsonb,
+    '["/assets/recovered/projects/Screenshot 2026-08-29 213630.webp", "/assets/recovered/projects/image (1).webp", "/assets/recovered/projects/image (2).webp", "/assets/recovered/projects/image.webp"]'::jsonb,
     false,
     3
   ),
@@ -182,7 +182,7 @@ VALUES
     'https://github.com/Qualestrom/CRADLE_PROJECT',
     '',
     'confidential',
-    '["/assets/recovered/projects/Screenshot 2026-09-06 101759.png", "/assets/recovered/projects/Screenshot 2026-09-06 101834.png"]'::jsonb,
+    '["/assets/recovered/projects/Screenshot 2026-09-06 101759.webp", "/assets/recovered/projects/Screenshot 2026-09-06 101834.webp"]'::jsonb,
     false,
     4
   )

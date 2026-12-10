@@ -20,9 +20,6 @@ import {
   Lock,
   GripHorizontal
 } from 'lucide-react';
-import { collection, getDocs, doc, deleteDoc, setDoc, updateDoc, arrayUnion, arrayRemove, addDoc } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../firebase';
 import { supabase, isSupabaseConfigured, uploadToSupabaseStorage } from '../supabase';
 import { ensureAbsoluteUrl, resolveAssetUrl } from '../utils/imageUtils';
 import { isGitHubRepoUrl, fetchGitHubRepoMetadata } from '../utils/githubUtils';
@@ -505,7 +502,7 @@ export default function ProjectsShowcase({ isAdmin = false }) {
 
   const displayedProjects = projects;
 
-  // Fetch projects from Supabase or Firestore
+  // Fetch projects from Supabase
   useEffect(() => {
     let isMounted = true;
     const startTime = Date.now();
@@ -549,35 +546,9 @@ export default function ProjectsShowcase({ isAdmin = false }) {
           }
         }
 
-        // 2. Fallback to Firestore
-        const snapshot = await getDocs(collection(db, 'projects'));
-        if (!snapshot.empty) {
-          const list = snapshot.docs.map(d => {
-            const data = d.data();
-            return {
-              id: d.id,
-              ...data,
-              photos: (data.photos || []).map(resolveAssetUrl)
-            };
-          });
-
-          // Merge with any offline highlights (e.g. M7 Grand Prix, The Pickle)
-          const existingTitles = new Set(list.map(p => (p.title || '').toLowerCase()));
-          const additions = FALLBACK_PROJECTS.filter(fp => !existingTitles.has((fp.title || '').toLowerCase()));
-          const mergedList = [...additions, ...list];
-
-          if (isMounted) {
-            setProjects(mergedList);
-            try {
-              localStorage.setItem('portfolio_projects', JSON.stringify(mergedList));
-            } catch (_) {}
-            setIndex(0);
-          }
-        } else {
-          if (isMounted) {
-            setProjects(FALLBACK_PROJECTS);
-            setIndex(0);
-          }
+        if (isMounted) {
+          setProjects(FALLBACK_PROJECTS);
+          setIndex(0);
         }
       } catch (err) {
         console.warn('Fetch projects fallback:', err);
@@ -675,40 +646,20 @@ export default function ProjectsShowcase({ isAdmin = false }) {
       createdAt: new Date().toISOString(),
     };
 
+    const newId = `proj-${Date.now()}`;
     if (isSupabaseConfigured && supabase) {
-      const newId = `proj-${Date.now()}`;
       try {
         await supabase.from('projects').insert({ id: newId, ...newProject });
       } catch (err) {
         console.warn('Add project Supabase fallback:', err);
       }
-      const created = { id: newId, ...newProject };
-      setProjects(prev => {
-        const next = [...prev, created];
-        setIndex(next.length - 1);
-        return next;
-      });
-      return;
     }
-
-    try {
-      const docRef = await addDoc(collection(db, 'projects'), newProject);
-      const created = { id: docRef.id, ...newProject };
-      setProjects(prev => {
-        const next = [...prev, created];
-        setIndex(next.length - 1);
-        return next;
-      });
-    } catch (err) {
-      console.warn('Add project local fallback:', err);
-      const localId = `local-${Date.now()}`;
-      const created = { id: localId, ...newProject };
-      setProjects(prev => {
-        const next = [...prev, created];
-        setIndex(next.length - 1);
-        return next;
-      });
-    }
+    const created = { id: newId, ...newProject };
+    setProjects(prev => {
+      const next = [...prev, created];
+      setIndex(next.length - 1);
+      return next;
+    });
   };
 
   // Scan GitHub repository and auto-create project (Always Overwrite)
@@ -742,13 +693,13 @@ export default function ProjectsShowcase({ isAdmin = false }) {
       createdAt: new Date().toISOString(),
     };
 
-    let createdId;
-    try {
-      const docRef = await addDoc(collection(db, 'projects'), initialProject);
-      createdId = docRef.id;
-    } catch (err) {
-      console.warn('Add project initial doc fallback:', err);
-      createdId = `local-${Date.now()}`;
+    const createdId = `proj-${Date.now()}`;
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.from('projects').insert({ id: createdId, ...initialProject });
+      } catch (err) {
+        console.warn('Add project initial doc fallback:', err);
+      }
     }
 
     const created = { id: createdId, ...initialProject };
@@ -777,10 +728,12 @@ export default function ProjectsShowcase({ isAdmin = false }) {
         isInferred: Boolean(metadata.isInferred),
       };
 
-      try {
-        await updateDoc(doc(db, 'projects', createdId), updatedPayload);
-      } catch (dbErr) {
-        console.warn('Update doc fallback (local only):', dbErr);
+      if (isSupabaseConfigured && supabase) {
+        try {
+          await supabase.from('projects').update(updatedPayload).eq('id', createdId);
+        } catch (dbErr) {
+          console.warn('Update doc fallback (local only):', dbErr);
+        }
       }
 
       setProjects(prev => prev.map(p =>
@@ -795,9 +748,11 @@ export default function ProjectsShowcase({ isAdmin = false }) {
         githubUrl: url,
         status: 'in-progress',
       };
-      try {
-        await updateDoc(doc(db, 'projects', createdId), fallbackPayload);
-      } catch (_) {}
+      if (isSupabaseConfigured && supabase) {
+        try {
+          await supabase.from('projects').update(fallbackPayload).eq('id', createdId);
+        } catch (_) {}
+      }
       setProjects(prev => prev.map(p =>
         p.id === createdId ? { ...p, ...fallbackPayload } : p
       ));
@@ -822,13 +777,6 @@ export default function ProjectsShowcase({ isAdmin = false }) {
       } catch (err) {
         console.warn('Status update Supabase fallback:', err);
       }
-      return;
-    }
-
-    try {
-      await updateDoc(doc(db, 'projects', projectId), { status: nextStatus });
-    } catch (err) {
-      console.warn('Status update fallback (local only):', err);
     }
   };
 
@@ -843,13 +791,6 @@ export default function ProjectsShowcase({ isAdmin = false }) {
       } catch (err) {
         console.warn('Field update Supabase fallback:', err);
       }
-      return;
-    }
-
-    try {
-      await updateDoc(doc(db, 'projects', projectId), { [field]: value });
-    } catch (err) {
-      console.warn('Field update fallback (local only):', err);
     }
   };
 
@@ -901,8 +842,6 @@ export default function ProjectsShowcase({ isAdmin = false }) {
 
         if (isSupabaseConfigured && supabase) {
           await supabase.from('projects').update(overwritePayload).eq('id', projectId);
-        } else {
-          await updateDoc(doc(db, 'projects', projectId), overwritePayload);
         }
 
         setProjects(prev => prev.map(p =>
@@ -930,12 +869,6 @@ export default function ProjectsShowcase({ isAdmin = false }) {
       } catch (err) {
         console.warn('Confirm inferred Supabase fallback:', err);
       }
-      return;
-    }
-    try {
-      await updateDoc(doc(db, 'projects', projectId), { isInferred: false });
-    } catch (err) {
-      console.warn('Confirm inferred local fallback:', err);
     }
   };
 
@@ -949,12 +882,6 @@ export default function ProjectsShowcase({ isAdmin = false }) {
       } catch (err) {
         console.warn('Delete project Supabase fallback:', err);
       }
-    } else {
-      try {
-        await deleteDoc(doc(db, 'projects', id));
-      } catch (err) {
-        console.warn('Delete project local fallback:', err);
-      }
     }
 
     setProjects(prev => {
@@ -966,72 +893,32 @@ export default function ProjectsShowcase({ isAdmin = false }) {
 
   const handleUploadPhotos = async (projectId, fileList) => {
     if (!fileList || fileList.length === 0) return;
+    if (!isSupabaseConfigured || !supabase) {
+      alert('Photo upload unavailable: Supabase storage is not configured.');
+      return;
+    }
+
     const files = Array.from(fileList);
     setUploading(prev => ({ ...prev, [projectId]: `Uploading ${files.length} photo${files.length > 1 ? 's' : ''}...` }));
     
     try {
       const currentProj = projects.find(p => p.id === projectId);
-
-      // Supabase upload path
-      if (isSupabaseConfigured && supabase) {
-        const uploadedUrls = [];
-        for (let i = 0; i < files.length; i++) {
-          const file = files[i];
-          setUploading(prev => ({ ...prev, [projectId]: `Uploading photo ${i + 1}/${files.length} to Supabase...` }));
-          const { publicUrl } = await uploadToSupabaseStorage(`projects/${projectId}`, file);
-          uploadedUrls.push(publicUrl);
-        }
-
-        const currentPhotos = (currentProj && Array.isArray(currentProj.photos)) ? [...currentProj.photos] : [];
-        const updatedPhotos = [...currentPhotos, ...uploadedUrls];
-
-        await supabase
-          .from('projects')
-          .update({ photos: updatedPhotos })
-          .eq('id', projectId);
-
-        setProjects(prev => prev.map(p => {
-          if (p.id === projectId) {
-            return { ...p, photos: updatedPhotos };
-          }
-          return p;
-        }));
-        return;
-      }
-
-      // Firebase upload path fallback
       const uploadedUrls = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        setUploading(prev => ({ ...prev, [projectId]: `Uploading photo ${i + 1}/${files.length}...` }));
-        const storageRef = ref(storage, `projects/${projectId}/${Date.now()}-${i}-${file.name}`);
-        await uploadBytes(storageRef, file);
-        const downloadUrl = await getDownloadURL(storageRef);
-        uploadedUrls.push(downloadUrl);
+        setUploading(prev => ({ ...prev, [projectId]: `Uploading photo ${i + 1}/${files.length} to Supabase...` }));
+        const { publicUrl } = await uploadToSupabaseStorage(`projects/${projectId}`, file);
+        uploadedUrls.push(publicUrl);
       }
 
-      // Preserve all existing photos and append newly uploaded ones
       const currentPhotos = (currentProj && Array.isArray(currentProj.photos)) ? [...currentProj.photos] : [];
       const updatedPhotos = [...currentPhotos, ...uploadedUrls];
 
-      // Update in Firestore without wiping any fields
-      try {
-        if (currentProj) {
-          const { id, ...dataToSave } = currentProj;
-          await setDoc(doc(db, 'projects', projectId), {
-            ...dataToSave,
-            photos: updatedPhotos
-          }, { merge: true });
-        } else {
-          await updateDoc(doc(db, 'projects', projectId), {
-            photos: updatedPhotos
-          });
-        }
-      } catch (dbErr) {
-        console.warn('Firestore photo update fallback:', dbErr);
-      }
+      await supabase
+        .from('projects')
+        .update({ photos: updatedPhotos })
+        .eq('id', projectId);
 
-      // Update in React State
       setProjects(prev => prev.map(p => {
         if (p.id === projectId) {
           return { ...p, photos: updatedPhotos };
@@ -1060,14 +947,6 @@ export default function ProjectsShowcase({ isAdmin = false }) {
         } catch (err) {
           console.warn('Supabase remove photo fallback:', err);
         }
-      } else {
-        try {
-          await updateDoc(doc(db, 'projects', projectId), {
-            photos: updatedPhotos
-          });
-        } catch (err) {
-          console.warn('Firestore remove photo fallback:', err);
-        }
       }
 
       setProjects(prev => prev.map(p => {
@@ -1092,25 +971,26 @@ export default function ProjectsShowcase({ isAdmin = false }) {
 
       if (isSupabaseConfigured && supabase) {
         await supabase.from('projects').update({ photos: newPhotosArray }).eq('id', projectId);
-        return;
       }
-
-      await updateDoc(doc(db, 'projects', projectId), {
-        photos: newPhotosArray
-      });
     } catch (err) {
       console.error('Error reordering photos:', err);
     }
   };
 
   const handlePushDefaults = async () => {
-    if (!window.confirm('Push default showcase projects to Firebase database?')) return;
+    if (!window.confirm('Push default showcase projects to Supabase database?')) return;
+    if (!isSupabaseConfigured || !supabase) {
+      alert('Supabase is not configured.');
+      return;
+    }
     try {
-      for (const fp of FALLBACK_PROJECTS) {
-        const { id, ...data } = fp;
-        await setDoc(doc(db, 'projects', id), { ...data, photos: [] });
-      }
-      alert('Projects successfully saved to Firestore!');
+      const rows = FALLBACK_PROJECTS.map((fp, idx) => ({
+        ...fp,
+        sort_order: idx + 1,
+      }));
+      const { error } = await supabase.from('projects').upsert(rows);
+      if (error) throw error;
+      alert('Projects successfully saved to Supabase!');
     } catch (err) {
       console.error('Push defaults error:', err);
       alert('Error pushing defaults to database.');
@@ -1677,7 +1557,7 @@ export default function ProjectsShowcase({ isAdmin = false }) {
             onClick={handlePushDefaults}
             className="text-sky-700 dark:text-cyan-300 hover:underline cursor-pointer font-bold"
           >
-            Push to Firestore DB
+            Push to Supabase DB
           </button>
         </div>
       )}

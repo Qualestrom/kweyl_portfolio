@@ -22,9 +22,6 @@ import {
   ZoomOut,
   Maximize2
 } from 'lucide-react';
-import { collection, getDocs, doc, deleteDoc, setDoc, updateDoc, addDoc } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../firebase';
 import { supabase, isSupabaseConfigured, uploadToSupabaseStorage } from '../supabase';
 import { ensureAbsoluteUrl, resolveAssetUrl } from '../utils/imageUtils';
 import { isPdfFile, renderPdfFirstPageToImage, extractPdfCertificateMetadata } from '../utils/pdfUtils';
@@ -675,7 +672,7 @@ export default function CertificatesCarousel({ isAdmin = false }) {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Fetch certificates from Supabase or Firestore
+  // Fetch certificates from Supabase
   useEffect(() => {
     let isMounted = true;
     const startTime = Date.now();
@@ -720,26 +717,7 @@ export default function CertificatesCarousel({ isAdmin = false }) {
           }
         }
 
-        const snapshot = await getDocs(collection(db, 'certificates'));
-        if (!snapshot.empty) {
-          const list = snapshot.docs.map(d => {
-            const data = d.data();
-            return {
-              id: d.id,
-              ...data,
-              imageUrl: resolveAssetUrl(data.imageUrl),
-              pdfUrl: resolveAssetUrl(data.pdfUrl)
-            };
-          });
-          if (isMounted) {
-            setCertificates(list);
-            try {
-              localStorage.setItem('portfolio_certificates', JSON.stringify(list));
-            } catch (_) {}
-          }
-        } else {
-          if (isMounted) setCertificates(FALLBACK_CERTIFICATES);
-        }
+        if (isMounted) setCertificates(FALLBACK_CERTIFICATES);
       } catch (err) {
         console.warn('Fetch certificates fallback:', err);
         if (isMounted) setCertificates(FALLBACK_CERTIFICATES);
@@ -799,16 +777,16 @@ export default function CertificatesCarousel({ isAdmin = false }) {
       verifyUrl: '',
       createdAt: new Date().toISOString(),
     };
-    try {
-      const docRef = await addDoc(collection(db, 'certificates'), newCert);
-      const created = { id: docRef.id, ...newCert };
-      setCertificates(prev => [...prev, created]);
-    } catch (err) {
-      console.warn('Add certificate fallback (local only):', err);
-      const localId = `local-${Date.now()}`;
-      const created = { id: localId, ...newCert };
-      setCertificates(prev => [...prev, created]);
+    const newId = `cert-${Date.now()}`;
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.from('certificates').insert({ id: newId, ...newCert });
+      } catch (err) {
+        console.warn('Add certificate Supabase fallback:', err);
+      }
     }
+    const created = { id: newId, ...newCert };
+    setCertificates(prev => [...prev, created]);
   };
 
   const handleUpdateField = async (id, field, value) => {
@@ -822,13 +800,6 @@ export default function CertificatesCarousel({ isAdmin = false }) {
       } catch (err) {
         console.warn('Certificate update Supabase fallback:', err);
       }
-      return;
-    }
-
-    try {
-      await updateDoc(doc(db, 'certificates', id), { [field]: value });
-    } catch (err) {
-      console.warn('Certificate update fallback (local only):', err);
     }
   };
 
@@ -847,12 +818,6 @@ export default function CertificatesCarousel({ isAdmin = false }) {
         await supabase.from('certificates').delete().eq('id', id);
       } catch (err) {
         console.warn('Delete certificate Supabase fallback:', err);
-      }
-    } else {
-      try {
-        await deleteDoc(doc(db, 'certificates', id));
-      } catch (err) {
-        console.warn('Delete cert local fallback:', err);
       }
     }
 
@@ -923,68 +888,7 @@ export default function CertificatesCarousel({ isAdmin = false }) {
         }
       }
 
-      // 2. Firebase Fallback Pipeline
-      if (['1', '2', '3', '4', '5', '6'].includes(certId)) {
-        const fc = FALLBACK_CERTIFICATES.find(c => c.id === certId);
-        if (fc) {
-          const { id, ...data } = fc;
-          await setDoc(doc(db, 'certificates', certId), data, { merge: true });
-        }
-      }
-
-      let downloadImageUrl = '';
-      let downloadPdfUrl = '';
-
-      if (isPdf) {
-        // 1. Scan and extract Title, Issuer, Date from PDF text layer
-        const metadata = await extractPdfCertificateMetadata(file);
-
-        setUploading(prev => ({ ...prev, [certId]: 'Rendering preview...' }));
-
-        // 2. Render Page 1 to high-resolution WebP Blob client-side
-        const { blob: imageBlob } = await renderPdfFirstPageToImage(file, 2.0);
-
-        setUploading(prev => ({ ...prev, [certId]: 'Saving to Firebase...' }));
-
-        // 3. Upload rendered thumbnail image
-        const imageStorageRef = ref(storage, `certificates/${certId}/thumb-${Date.now()}.webp`);
-        await uploadBytes(imageStorageRef, imageBlob);
-        downloadImageUrl = await getDownloadURL(imageStorageRef);
-
-        // 4. Upload original authentic PDF document
-        const pdfStorageRef = ref(storage, `certificates/${certId}/doc-${Date.now()}-${file.name}`);
-        await uploadBytes(pdfStorageRef, file);
-        downloadPdfUrl = await getDownloadURL(pdfStorageRef);
-
-        const currentCert = certificates.find(c => c.id === certId);
-        const updatePayload = {
-          imageUrl: downloadImageUrl,
-          pdfUrl: downloadPdfUrl,
-          ...(metadata.title ? { title: metadata.title } : {}),
-          ...(metadata.issuer ? { issuer: metadata.issuer } : {}),
-          ...(metadata.date ? { date: metadata.date } : {}),
-          ...(currentCert && !currentCert.verifyUrl ? { verifyUrl: downloadPdfUrl } : {})
-        };
-
-        await updateDoc(doc(db, 'certificates', certId), updatePayload);
-
-        setCertificates(prev => prev.map(c =>
-          c.id === certId ? { ...c, ...updatePayload } : c
-        ));
-      } else {
-        // Regular image upload
-        const storageRef = ref(storage, `certificates/${certId}/${Date.now()}-${file.name}`);
-        await uploadBytes(storageRef, file);
-        downloadImageUrl = await getDownloadURL(storageRef);
-
-        await updateDoc(doc(db, 'certificates', certId), {
-          imageUrl: downloadImageUrl
-        });
-
-        setCertificates(prev => prev.map(c =>
-          c.id === certId ? { ...c, imageUrl: downloadImageUrl } : c
-        ));
-      }
+      throw new Error('Supabase storage is not configured.');
     } catch (err) {
       console.error('Error uploading document/image:', err);
       alert('Upload failed: ' + (err.message || 'Check storage connection.'));
@@ -997,10 +901,12 @@ export default function CertificatesCarousel({ isAdmin = false }) {
     e?.stopPropagation?.();
     if (!window.confirm('Remove document / image for this certificate?')) return;
     try {
-      await updateDoc(doc(db, 'certificates', certId), {
-        imageUrl: '',
-        pdfUrl: ''
-      });
+      if (isSupabaseConfigured && supabase) {
+        await supabase.from('certificates').update({
+          imageUrl: '',
+          pdfUrl: ''
+        }).eq('id', certId);
+      }
       setCertificates(prev => prev.map(c =>
         c.id === certId ? { ...c, imageUrl: '', pdfUrl: '' } : c
       ));
@@ -1010,13 +916,19 @@ export default function CertificatesCarousel({ isAdmin = false }) {
   };
 
   const handlePushDefaults = async () => {
-    if (!window.confirm('Push default certificates to Firebase database?')) return;
+    if (!window.confirm('Push default certificates to Supabase database?')) return;
+    if (!isSupabaseConfigured || !supabase) {
+      alert('Supabase is not configured.');
+      return;
+    }
     try {
-      for (const fc of FALLBACK_CERTIFICATES) {
-        const { id, ...data } = fc;
-        await setDoc(doc(db, 'certificates', id), { ...data });
-      }
-      alert('Certificates successfully saved to Firestore!');
+      const rows = FALLBACK_CERTIFICATES.map((fc, idx) => ({
+        ...fc,
+        sort_order: idx + 1,
+      }));
+      const { error } = await supabase.from('certificates').upsert(rows);
+      if (error) throw error;
+      alert('Certificates successfully saved to Supabase!');
     } catch (err) {
       console.error('Push defaults error:', err);
       alert('Error pushing defaults to database.');
@@ -1172,7 +1084,7 @@ export default function CertificatesCarousel({ isAdmin = false }) {
             onClick={handlePushDefaults}
             className="text-sky-700 dark:text-cyan-300 hover:underline cursor-pointer font-bold"
           >
-            Push to Firestore DB
+            Push to Supabase DB
           </button>
         </div>
       )}

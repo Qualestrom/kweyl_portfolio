@@ -26,7 +26,6 @@ Interactive single-page developer portfolio and admin CMS built with React 19, V
     ├── App.jsx                 # Root router (/ and /admin) & context providers
     ├── main.jsx                # React entrypoint
     ├── supabase.js             # Supabase client initialization
-    ├── firebase.js             # Legacy Firebase integration helpers
     ├── components/             # UI sections, overlays, media & admin controls
     ├── context/                # ThemeContext, MainframeContext, DataLoaderContext
     ├── pages/                  # AdminDashboard and page-level containers

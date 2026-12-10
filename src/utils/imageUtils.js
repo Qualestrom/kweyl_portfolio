@@ -1,6 +1,6 @@
 /**
  * Compresses an image file client-side using an HTML5 Canvas.
- * Keeps output under 100KB for easy and fast Firestore storage.
+ * Keeps output under 100KB for fast storage and loading.
  */
 export async function compressImageFile(file, maxWidth = 800, maxHeight = 800, quality = 0.82) {
   return new Promise((resolve, reject) => {

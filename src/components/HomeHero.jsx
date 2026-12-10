@@ -198,7 +198,7 @@ export default function HomeHero({
   const [isResumeViewerOpen, setIsResumeViewerOpen] = useState(false);
   const [activeResumeData, setActiveResumeData] = useState(null);
 
-  // Real-time resume sync from Firestore
+  // Real-time resume sync from Supabase
   useEffect(() => {
     const unsub = subscribeToActiveResume((data) => {
       if (data) setActiveResumeData(data);

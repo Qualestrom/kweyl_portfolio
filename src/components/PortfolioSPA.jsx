@@ -1,8 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { doc, setDoc, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase';
 import { supabase, isSupabaseConfigured } from '../supabase';
 import { Wrench, Eye, EyeOff, ShieldAlert, Check } from 'lucide-react';
 import { useMainframe } from '../context/MainframeContext';
@@ -22,7 +20,7 @@ import ContactSection from '../sections/ContactSection';
 
 const SECTION_COUNT = 5;
 
-// ─── Default config (used before Firebase loads) ─────────────────────────────────
+// ─── Default config (used before Supabase loads) ─────────────────────────────────
 export const DEFAULT_CONFIG = {
   heroGreeting: "Hi, I'm Christopher Lamera.",
   heroHeadline1: 'PRECISION IN EVERY PIXEL.',
@@ -75,7 +73,7 @@ export default function PortfolioSPA({ isAdmin = false, onLogout, loaderExited =
   const konamiIndexRef = useRef(0);
   const navigate = useNavigate();
 
-  // Real-time Supabase / Firestore sync
+  // Real-time Supabase sync
   useEffect(() => {
     let isMounted = true;
     const startTime = Date.now();
@@ -117,39 +115,14 @@ export default function PortfolioSPA({ isAdmin = false, onLogout, loaderExited =
       return () => { isMounted = false; };
     }
 
-    const docRef = doc(db, 'config', 'main');
-    const unsubscribe = onSnapshot(
-      docRef,
-      (docSnap) => {
-        if (docSnap.exists()) {
-          const remoteData = docSnap.data();
-          setConfig((prev) => {
-            const merged = { ...prev, ...remoteData };
-            try {
-              localStorage.setItem('portfolio_config', JSON.stringify(merged));
-            } catch (_) {}
-            return merged;
-          });
-        }
-        finishLoading();
-      },
-      (err) => {
-        console.warn('Firestore real-time sync notice:', err);
-        finishLoading();
-      }
-    );
-
-    // Fallback safety timeout so scaffolds never stay indefinitely
-    const safety = setTimeout(finishLoading, 1500);
+    finishLoading();
 
     return () => {
       isMounted = false;
-      clearTimeout(safety);
-      unsubscribe();
     };
   }, []);
 
-  // Update config in state, local cache, and Supabase / Firestore
+  // Update config in state, local cache, and Supabase
   const handleUpdateConfig = useCallback(async (updatesOrKey, value) => {
     let patch = {};
     if (typeof updatesOrKey === 'string') {
@@ -183,17 +156,9 @@ export default function PortfolioSPA({ isAdmin = false, onLogout, loaderExited =
       }
     }
 
-    // 3. Fallback to Firestore
-    try {
-      const docRef = doc(db, 'config', 'main');
-      await setDoc(docRef, patch, { merge: true });
-      setSaveStatus('Saved to database');
-      setTimeout(() => setSaveStatus(''), 2500);
-    } catch (err) {
-      console.error('Error saving to Firestore:', err);
-      setSaveStatus('Saved locally');
-      setTimeout(() => setSaveStatus(''), 3000);
-    }
+    // 3. Fallback when Supabase is not configured or request fails
+    setSaveStatus('Saved locally');
+    setTimeout(() => setSaveStatus(''), 3000);
   }, []);
 
   // Navigate to a section

@@ -1,14 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { 
-    signInWithEmailAndPassword, 
-    onAuthStateChanged, 
-    signOut 
-} from 'firebase/auth';
-import { collection, getDocs } from 'firebase/firestore';
-import { auth, db } from '../firebase';
 import { supabase, isSupabaseConfigured } from '../supabase';
-import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useMainframe } from '../context/MainframeContext';
 import PortfolioSPA from '../components/PortfolioSPA';
 
@@ -19,7 +10,6 @@ function AdminDashboard() {
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(true);
-    const navigate = useNavigate();
 
     useEffect(() => {
         if (isSupabaseConfigured && supabase) {
@@ -36,48 +26,31 @@ function AdminDashboard() {
             return () => subscription.unsubscribe();
         }
 
-        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-            setUser(currentUser);
-            setLoading(false);
-        });
-        return () => unsubscribe();
+        setLoading(false);
     }, []);
 
     const handleAuthSubmit = async (e) => {
         e.preventDefault();
         setError('');
 
-        if (isSupabaseConfigured && supabase) {
-            try {
-                const { error: supError } = await supabase.auth.signInWithPassword({ email, password });
-                if (supError) {
-                    setError(supError.message || 'Authentication failed. Please verify credentials.');
-                }
-            } catch (err) {
-                setError(err.message || 'Supabase authentication failed.');
-            }
+        if (!isSupabaseConfigured || !supabase) {
+            setError('Supabase authentication is not configured.');
             return;
         }
 
         try {
-            await signInWithEmailAndPassword(auth, email, password);
-        } catch (err) {
-            console.error("Auth error:", err);
-            let msg = 'Authentication failed. Please verify your credentials.';
-            if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
-                msg = 'Invalid email or password. Access denied.';
-            } else if (err.code === 'auth/too-many-requests') {
-                msg = 'Too many failed login attempts. Please try again later.';
+            const { error: supError } = await supabase.auth.signInWithPassword({ email, password });
+            if (supError) {
+                setError(supError.message || 'Authentication failed. Please verify credentials.');
             }
-            setError(msg);
+        } catch (err) {
+            setError(err.message || 'Supabase authentication failed.');
         }
     };
 
     const handleLogout = async () => {
         if (isSupabaseConfigured && supabase) {
             await supabase.auth.signOut();
-        } else {
-            await signOut(auth);
         }
         triggerReturnToPortfolio();
     };

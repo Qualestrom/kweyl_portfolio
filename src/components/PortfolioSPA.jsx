@@ -24,7 +24,15 @@ const SECTION_COUNT = 5;
 export { DEFAULT_CONFIG };
 
 // ─── Portfolio SPA (continuous spatial camera navigation) ────────────────────────
-export default function PortfolioSPA({ isAdmin = false, onLogout, loaderExited = true, isWarping = false, onSectionChange }) {
+export default function PortfolioSPA({
+  isAdmin = false,
+  onLogout,
+  loaderExited = true,
+  isWarping = false,
+  onSectionChange,
+  isMaintenanceOverride,
+  onMaintenanceChange,
+}) {
   const [currentSection, setCurrentSection] = useState(0);
   const [direction, setDirection] = useState(0);
   const [config, setConfig] = useState(() => {
@@ -116,6 +124,13 @@ export default function PortfolioSPA({ isAdmin = false, onLogout, loaderExited =
       } catch (_) {}
       return merged;
     });
+
+    if ('isMaintenanceMode' in patch) {
+      try {
+        sessionStorage.removeItem('kweyl_stellar_entered');
+      } catch (_) {}
+      onMaintenanceChange?.(Boolean(patch.isMaintenanceMode));
+    }
 
     setSaveStatus('Saving changes...');
 
@@ -288,9 +303,25 @@ export default function PortfolioSPA({ isAdmin = false, onLogout, loaderExited =
     };
   }, [currentSection, navigateTo, isAdmin, navigate]);
 
+  // Keep local config synced if root maintenance override updates via Realtime
+  useEffect(() => {
+    if (typeof isMaintenanceOverride === 'boolean') {
+      setConfig((prev) =>
+        Boolean(prev.isMaintenanceMode) === isMaintenanceOverride
+          ? prev
+          : { ...prev, isMaintenanceMode: isMaintenanceOverride }
+      );
+    }
+  }, [isMaintenanceOverride]);
+
   // ── If Maintenance Mode is Active & Viewer is NOT Admin ───────────────────────
-  if (config.isMaintenanceMode && !isAdmin) {
-    return <MaintenanceOverlay config={config} />;
+  const effectiveMaintenance =
+    typeof isMaintenanceOverride === 'boolean'
+      ? isMaintenanceOverride
+      : Boolean(config.isMaintenanceMode);
+
+  if (effectiveMaintenance && !isAdmin) {
+    return <MaintenanceOverlay />;
   }
 
   const toggleMaintenanceMode = () => {

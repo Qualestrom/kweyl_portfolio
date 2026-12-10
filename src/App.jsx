@@ -7,10 +7,21 @@ import MainframeAccessHUD from './components/MainframeAccessHUD';
 import StellarCryoLoader from './components/StellarCryoLoader';
 import StellarBackground from './components/StellarBackground';
 import { ScaffoldPanel, ScaffoldBlock } from './components/common/LoadingScaffold';
+import { supabase, isSupabaseConfigured } from './supabase';
 
 // Lazy-load PortfolioSPA & AdminDashboard to keep initial opening bundle ultra-lean (<150KB)
 const PortfolioSPA = lazy(() => import('./components/PortfolioSPA'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard.jsx'));
+
+function getCachedMaintenanceMode() {
+  try {
+    const cached = localStorage.getItem('portfolio_config');
+    if (!cached) return false;
+    return Boolean(JSON.parse(cached)?.isMaintenanceMode);
+  } catch (_) {
+    return false;
+  }
+}
 
 function AppContent() {
   const location = useLocation();
@@ -19,9 +30,85 @@ function AppContent() {
 
   const hasEnteredSession = typeof window !== 'undefined' && sessionStorage.getItem('kweyl_stellar_entered') === 'true';
 
-  const [loaderExited, setLoaderExited] = useState(isAdminRoute || hasEnteredSession);
+  const [isMaintenanceMode, setIsMaintenanceMode] = useState(getCachedMaintenanceMode);
+  const [maintenanceResolved, setMaintenanceResolved] = useState(
+    () => isAdminRoute || !isSupabaseConfigured
+  );
+  const [loaderExited, setLoaderExited] = useState(
+    () => isAdminRoute || (hasEnteredSession && !getCachedMaintenanceMode())
+  );
   const [isWarping, setIsWarping] = useState(false);
   const [activeSection, setActiveSection] = useState(0);
+
+  // Sync live maintenance mode state from Supabase so the opening screen can be bypassed cleanly
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) {
+      setMaintenanceResolved(true);
+      return undefined;
+    }
+
+    let isMounted = true;
+    const fallbackTimer = setTimeout(() => {
+      if (isMounted) setMaintenanceResolved(true);
+    }, 1500);
+
+    supabase
+      .from('config')
+      .select('data')
+      .eq('id', 'main')
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!isMounted) return;
+        if (!error && data?.data && 'isMaintenanceMode' in data.data) {
+          setIsMaintenanceMode(Boolean(data.data.isMaintenanceMode));
+        }
+        clearTimeout(fallbackTimer);
+        setMaintenanceResolved(true);
+      })
+      .catch(() => {
+        if (isMounted) setMaintenanceResolved(true);
+      });
+
+    const channel = supabase
+      .channel(`config-main-maintenance-${Date.now()}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'config', filter: 'id=eq.main' },
+        (payload) => {
+          const nextData = payload?.new?.data;
+          if (nextData && 'isMaintenanceMode' in nextData) {
+            setIsMaintenanceMode(Boolean(nextData.isMaintenanceMode));
+            setMaintenanceResolved(true);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      isMounted = false;
+      clearTimeout(fallbackTimer);
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  // When maintenance is active, reset entered state so turning it off restores the opening screen
+  useEffect(() => {
+    if (isMaintenanceMode) {
+      try {
+        sessionStorage.removeItem('kweyl_stellar_entered');
+      } catch (_) {}
+      setIsWarping(false);
+      setLoaderExited(false);
+    } else if (!isAdminRoute) {
+      try {
+        if (sessionStorage.getItem('kweyl_stellar_entered') !== 'true') {
+          setLoaderExited(false);
+        }
+      } catch (_) {
+        setLoaderExited(false);
+      }
+    }
+  }, [isMaintenanceMode, isAdminRoute]);
 
   // Expose intro replay helper for convenience & testing
   useEffect(() => {
@@ -36,7 +123,7 @@ function AppContent() {
   return (
     <>
       {/* Loading screen with simultaneous data-driven icon loading progression */}
-      {!loaderExited && !isAdminRoute && (
+      {maintenanceResolved && !isMaintenanceMode && !loaderExited && !isAdminRoute && (
         <StellarCryoLoader
           onWarpStart={() => setIsWarping(true)}
           onExited={() => {
@@ -52,7 +139,7 @@ function AppContent() {
       {/* Persistent celestial background — 3D Full Frostmoon, starfield & procedural constellations scaled with loadProgress */}
       <StellarBackground
         isWarping={isWarping}
-        loaderExited={loaderExited}
+        loaderExited={loaderExited || isMaintenanceMode || isAdminRoute}
         activeSection={activeSection}
         isAdminRoute={isAdminRoute}
         isAccessingMainframe={isAccessingMainframe}
@@ -73,6 +160,8 @@ function AppContent() {
                 loaderExited={loaderExited}
                 isWarping={isWarping}
                 onSectionChange={setActiveSection}
+                isMaintenanceOverride={isMaintenanceMode}
+                onMaintenanceChange={setIsMaintenanceMode}
               />
             </Suspense>
           }
@@ -98,7 +187,7 @@ function AppContent() {
                 </ScaffoldPanel>
               </div>
             }>
-              <AdminDashboard />
+              <AdminDashboard onMaintenanceChange={setIsMaintenanceMode} />
             </Suspense>
           } 
         />

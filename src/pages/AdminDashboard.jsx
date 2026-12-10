@@ -3,7 +3,7 @@ import { supabase, isSupabaseConfigured } from '../supabase';
 import { useMainframe } from '../context/MainframeContext';
 import PortfolioSPA from '../components/PortfolioSPA';
 
-function AdminDashboard() {
+function AdminDashboard({ onMaintenanceChange }) {
     const { triggerReturnToPortfolio } = useMainframe();
     const [user, setUser] = useState(null);
     const [email, setEmail] = useState('');
@@ -117,7 +117,7 @@ function AdminDashboard() {
                     </div>
                 </div>
             ) : (
-                <PortfolioSPA isAdmin={true} onLogout={handleLogout} />
+                <PortfolioSPA isAdmin={true} onLogout={handleLogout} onMaintenanceChange={onMaintenanceChange} />
             )}
         </>
     );

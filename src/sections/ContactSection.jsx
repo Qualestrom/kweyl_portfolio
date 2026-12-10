@@ -189,6 +189,7 @@ export default function ContactSection({ config }) {
                     id="contact-sender-name"
                     type="text"
                     name="name"
+                    autoComplete="name"
                     className="contact-input"
                     placeholder="Your name"
                     required
@@ -205,6 +206,7 @@ export default function ContactSection({ config }) {
                     id="contact-sender-email"
                     type="email"
                     name="email"
+                    autoComplete="email"
                     className="contact-input"
                     placeholder="you@example.com"
                     required

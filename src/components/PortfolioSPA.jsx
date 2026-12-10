@@ -69,7 +69,7 @@ export default function PortfolioSPA({ isAdmin = false, onLogout, loaderExited =
         .from('config')
         .select('data')
         .eq('id', 'main')
-        .single()
+        .maybeSingle()
         .then(({ data, error }) => {
           if (!error && data?.data) {
             setConfig((prev) => {
@@ -120,7 +120,7 @@ export default function PortfolioSPA({ isAdmin = false, onLogout, loaderExited =
     // 2. Persist to Supabase if configured
     if (isSupabaseConfigured && supabase) {
       try {
-        const { data: current } = await supabase.from('config').select('data').eq('id', 'main').single();
+        const { data: current } = await supabase.from('config').select('data').eq('id', 'main').maybeSingle();
         const mergedData = { ...(current?.data || {}), ...patch };
         await supabase.from('config').upsert({ id: 'main', data: mergedData });
         setSaveStatus('Saved to Supabase');

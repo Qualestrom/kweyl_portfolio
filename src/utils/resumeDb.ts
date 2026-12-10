@@ -55,7 +55,7 @@ export async function getActiveResume(): Promise<ResumeRecord> {
         .from('config')
         .select('data')
         .eq('id', 'resume')
-        .single();
+        .maybeSingle();
 
       const record = (data as { data?: ResumeRecord } | null)?.data;
       if (!error && record) {
@@ -94,15 +94,27 @@ export async function getActiveResume(): Promise<ResumeRecord> {
   };
 }
 
-/**
- * Subscribe to real-time changes of the active resume via Supabase Realtime
- */
-export function subscribeToActiveResume(onUpdate: (data: ResumeRecord) => void): () => void {
-  let isActive = true;
+type ResumeListener = (data: ResumeRecord) => void;
 
-  getActiveResume()
+const resumeSubscribers = new Set<ResumeListener>();
+let sharedResumeChannel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
+let cachedResumePromise: Promise<ResumeRecord> | null = null;
+
+/**
+ * Subscribe to real-time changes of the active resume via a shared Supabase Realtime channel
+ */
+export function subscribeToActiveResume(onUpdate: ResumeListener): () => void {
+  resumeSubscribers.add(onUpdate);
+
+  if (!cachedResumePromise) {
+    cachedResumePromise = getActiveResume().finally(() => {
+      cachedResumePromise = null;
+    });
+  }
+
+  cachedResumePromise
     .then((data) => {
-      if (isActive && data) {
+      if (resumeSubscribers.has(onUpdate) && data) {
         onUpdate(data);
       }
     })
@@ -110,31 +122,37 @@ export function subscribeToActiveResume(onUpdate: (data: ResumeRecord) => void):
       console.warn('Initial active resume fetch notice:', err);
     });
 
-  let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
-  if (isSupabaseConfigured && supabase) {
-    channel = supabase
-      .channel('config-resume-changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'config', filter: 'id=eq.resume' },
-        (payload) => {
-          const nextData = (payload.new as { data?: ResumeRecord } | undefined)?.data;
-          if (!isActive || !nextData) return;
-          const resumeData: ResumeRecord = {
-            ...nextData,
-            fileUrl: resolveAssetUrl(nextData.fileUrl),
-          };
-          try { localStorage.setItem('portfolio_active_resume', JSON.stringify(resumeData)); } catch (_) {}
-          onUpdate(resumeData);
-        }
-      )
-      .subscribe();
+  if (isSupabaseConfigured && supabase && !sharedResumeChannel) {
+    try {
+      sharedResumeChannel = supabase
+        .channel(`config-resume-changes-${Date.now()}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'config', filter: 'id=eq.resume' },
+          (payload) => {
+            const nextData = (payload.new as { data?: ResumeRecord } | undefined)?.data;
+            if (!nextData) return;
+            const resumeData: ResumeRecord = {
+              ...nextData,
+              fileUrl: resolveAssetUrl(nextData.fileUrl),
+            };
+            try { localStorage.setItem('portfolio_active_resume', JSON.stringify(resumeData)); } catch (_) {}
+            resumeSubscribers.forEach((listener) => {
+              listener(resumeData);
+            });
+          }
+        )
+        .subscribe();
+    } catch (err) {
+      console.warn('Realtime resume subscription notice:', err);
+    }
   }
 
   return () => {
-    isActive = false;
-    if (channel && supabase) {
-      supabase.removeChannel(channel);
+    resumeSubscribers.delete(onUpdate);
+    if (resumeSubscribers.size === 0 && sharedResumeChannel && supabase) {
+      supabase.removeChannel(sharedResumeChannel);
+      sharedResumeChannel = null;
     }
   };
 }

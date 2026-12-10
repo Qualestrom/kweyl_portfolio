@@ -55,22 +55,38 @@ CREATE POLICY "Public Read Certificates" ON certificates FOR SELECT TO public US
 DROP POLICY IF EXISTS "Public Read Config" ON config;
 CREATE POLICY "Public Read Config" ON config FOR SELECT TO public USING (true);
 
--- Allow authenticated admins to insert, update, delete
+-- Allow only the verified portfolio admin account to insert, update, or delete
+-- NOTE: Update 'chrislamera0408@gmail.com' if your Supabase Auth admin email differs.
 DROP POLICY IF EXISTS "Admin All Projects" ON projects;
-CREATE POLICY "Admin All Projects" ON projects FOR ALL TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Admin Insert Projects" ON projects;
+DROP POLICY IF EXISTS "Admin Update Projects" ON projects;
+DROP POLICY IF EXISTS "Admin Delete Projects" ON projects;
+CREATE POLICY "Admin Insert Projects" ON projects FOR INSERT TO authenticated WITH CHECK (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com'));
+CREATE POLICY "Admin Update Projects" ON projects FOR UPDATE TO authenticated USING (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com')) WITH CHECK (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com'));
+CREATE POLICY "Admin Delete Projects" ON projects FOR DELETE TO authenticated USING (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com'));
 
 DROP POLICY IF EXISTS "Admin All Certificates" ON certificates;
-CREATE POLICY "Admin All Certificates" ON certificates FOR ALL TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Admin Insert Certificates" ON certificates;
+DROP POLICY IF EXISTS "Admin Update Certificates" ON certificates;
+DROP POLICY IF EXISTS "Admin Delete Certificates" ON certificates;
+CREATE POLICY "Admin Insert Certificates" ON certificates FOR INSERT TO authenticated WITH CHECK (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com'));
+CREATE POLICY "Admin Update Certificates" ON certificates FOR UPDATE TO authenticated USING (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com')) WITH CHECK (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com'));
+CREATE POLICY "Admin Delete Certificates" ON certificates FOR DELETE TO authenticated USING (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com'));
 
 DROP POLICY IF EXISTS "Admin All Config" ON config;
-CREATE POLICY "Admin All Config" ON config FOR ALL TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Admin Insert Config" ON config;
+DROP POLICY IF EXISTS "Admin Update Config" ON config;
+DROP POLICY IF EXISTS "Admin Delete Config" ON config;
+CREATE POLICY "Admin Insert Config" ON config FOR INSERT TO authenticated WITH CHECK (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com'));
+CREATE POLICY "Admin Update Config" ON config FOR UPDATE TO authenticated USING (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com')) WITH CHECK (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com'));
+CREATE POLICY "Admin Delete Config" ON config FOR DELETE TO authenticated USING (((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com'));
 
 -- 3. Storage Bucket Setup
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('portfolio-assets', 'portfolio-assets', true)
 ON CONFLICT (id) DO UPDATE SET public = true;
 
--- Storage RLS Policies
+-- Storage RLS Policies (Public read; admin-only write/update/delete)
 DROP POLICY IF EXISTS "Public Read Portfolio Assets" ON storage.objects;
 CREATE POLICY "Public Read Portfolio Assets"
 ON storage.objects FOR SELECT
@@ -79,24 +95,37 @@ USING (bucket_id = 'portfolio-assets');
 
 DROP POLICY IF EXISTS "Admin Insert Portfolio Assets" ON storage.objects;
 DROP POLICY IF EXISTS "Allow Upload Portfolio Assets" ON storage.objects;
-CREATE POLICY "Allow Upload Portfolio Assets"
+CREATE POLICY "Admin Insert Portfolio Assets"
 ON storage.objects FOR INSERT
-TO public
-WITH CHECK (bucket_id = 'portfolio-assets');
+TO authenticated
+WITH CHECK (
+  bucket_id = 'portfolio-assets'
+  AND ((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com')
+);
 
 DROP POLICY IF EXISTS "Admin Update Portfolio Assets" ON storage.objects;
 DROP POLICY IF EXISTS "Allow Update Portfolio Assets" ON storage.objects;
-CREATE POLICY "Allow Update Portfolio Assets"
+CREATE POLICY "Admin Update Portfolio Assets"
 ON storage.objects FOR UPDATE
-TO public
-USING (bucket_id = 'portfolio-assets');
+TO authenticated
+USING (
+  bucket_id = 'portfolio-assets'
+  AND ((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com')
+)
+WITH CHECK (
+  bucket_id = 'portfolio-assets'
+  AND ((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com')
+);
 
 DROP POLICY IF EXISTS "Admin Delete Portfolio Assets" ON storage.objects;
 DROP POLICY IF EXISTS "Allow Delete Portfolio Assets" ON storage.objects;
-CREATE POLICY "Allow Delete Portfolio Assets"
+CREATE POLICY "Admin Delete Portfolio Assets"
 ON storage.objects FOR DELETE
-TO public
-USING (bucket_id = 'portfolio-assets');
+TO authenticated
+USING (
+  bucket_id = 'portfolio-assets'
+  AND ((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com')
+);
 
 -- 4. Initial Seed Data (All Existing Projects + M7 Grand Prix + The Pickle)
 INSERT INTO projects (id, title, tag, category, description, skills, "githubUrl", "demoUrl", status, photos, "isInferred", sort_order)

@@ -11,6 +11,7 @@ import {
   ZoomOut,
   Maximize2
 } from 'lucide-react';
+import { resolveAssetUrl } from '../utils/imageUtils';
 import './ResumeViewerOverlay.css';
 
 export default function ResumeViewerOverlay({ isOpen, onClose, resumeData, defaultCvUrl = '/assets/recovered/resumes/Lamera_Resume.pdf' }) {
@@ -34,7 +35,7 @@ export default function ResumeViewerOverlay({ isOpen, onClose, resumeData, defau
   if (!isOpen) return null;
 
   const title = resumeData?.name || 'Christopher_Lamera_Resume.pdf';
-  const fileUrl = resumeData?.fileUrl || resumeData?.previewUrl || defaultCvUrl;
+  const fileUrl = resolveAssetUrl(resumeData?.fileUrl || resumeData?.previewUrl || defaultCvUrl);
   const isImage = resumeData?.fileType?.startsWith('image/') || fileUrl?.match(/\.(png|jpe?g|webp)$/i);
   const previewImg = resumeData?.previewUrl;
 

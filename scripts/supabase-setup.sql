@@ -128,6 +128,7 @@ USING (
 );
 
 -- 4. Initial Seed Data (Active Portfolio Projects)
+-- Safe to re-run: preserves existing uploaded project photos.
 INSERT INTO projects (id, title, tag, category, description, skills, "githubUrl", "demoUrl", status, photos, "isInferred", sort_order)
 VALUES
   (
@@ -195,7 +196,11 @@ ON CONFLICT (id) DO UPDATE SET
   "githubUrl" = EXCLUDED."githubUrl",
   "demoUrl" = EXCLUDED."demoUrl",
   status = EXCLUDED.status,
-  photos = EXCLUDED.photos,
+  photos = CASE
+    WHEN jsonb_array_length(COALESCE(projects.photos, '[]'::jsonb)) > 0
+    THEN projects.photos
+    ELSE EXCLUDED.photos
+  END,
   sort_order = EXCLUDED.sort_order;
 
 -- 5. Seed Certificates
@@ -235,4 +240,8 @@ ON CONFLICT (id) DO UPDATE SET
   title = EXCLUDED.title,
   issuer = EXCLUDED.issuer,
   date = EXCLUDED.date,
-  "pdfUrl" = EXCLUDED."pdfUrl";
+  "pdfUrl" = CASE
+    WHEN COALESCE(certificates."pdfUrl", '') <> ''
+    THEN certificates."pdfUrl"
+    ELSE EXCLUDED."pdfUrl"
+  END;

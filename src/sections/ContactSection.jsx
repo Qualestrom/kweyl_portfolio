@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Mail, 
@@ -9,7 +9,9 @@ import {
   FileText
 } from 'lucide-react';
 import { DynamicSocialIcon } from '../components/HomeHero';
-import { ensureAbsoluteUrl } from '../utils/imageUtils';
+import ResumeViewerOverlay from '../components/ResumeViewerOverlay';
+import { ensureAbsoluteUrl, resolveAssetUrl } from '../utils/imageUtils';
+import { subscribeToActiveResume } from '../utils/resumeDb';
 import './ContactSection.css';
 
 export default function ContactSection({ config }) {
@@ -30,6 +32,17 @@ export default function ContactSection({ config }) {
   });
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [activeResumeData, setActiveResumeData] = useState(null);
+  const [isResumeViewerOpen, setIsResumeViewerOpen] = useState(false);
+
+  useEffect(() => {
+    const unsub = subscribeToActiveResume((data) => {
+      if (data) setActiveResumeData(data);
+    });
+    return () => unsub?.();
+  }, []);
+
+  const cvUrl = resolveAssetUrl(config?.heroCvUrl || '/assets/recovered/resumes/Lamera_Resume.pdf');
 
   const handleChange = (e) => {
     setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -142,17 +155,16 @@ export default function ContactSection({ config }) {
                   );
                 })}
 
-                <a
-                  href={config?.heroCvUrl || '/assets/recovered/resumes/Lamera_Resume.pdf'}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="contact-channel-pill contact-channel-pill--cv"
+                <button
+                  type="button"
+                  onClick={() => setIsResumeViewerOpen(true)}
+                  className="contact-channel-pill contact-channel-pill--cv cursor-pointer"
                   title="View Resume PDF"
                 >
                   <FileText size={14} className="text-sky-400" />
                   <span>Resume / CV</span>
                   <ExternalLink size={11} className="contact-channel-pill-arrow" />
-                </a>
+                </button>
               </div>
             </div>
 
@@ -247,6 +259,13 @@ export default function ContactSection({ config }) {
         </div>
 
       </div>
+
+      <ResumeViewerOverlay
+        isOpen={isResumeViewerOpen}
+        onClose={() => setIsResumeViewerOpen(false)}
+        resumeData={activeResumeData}
+        defaultCvUrl={cvUrl}
+      />
     </section>
   );
 }

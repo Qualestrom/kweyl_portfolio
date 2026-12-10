@@ -99,7 +99,7 @@ export default function ResumeViewerOverlay({ isOpen, onClose, resumeData, defau
               <a 
                 href={fileUrl} 
                 target="_blank" 
-                rel="noreferrer" 
+                rel="noopener noreferrer" 
                 className="resume-overlay-action-btn"
                 title="Open document directly in new tab"
               >

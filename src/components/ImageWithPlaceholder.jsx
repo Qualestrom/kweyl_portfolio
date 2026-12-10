@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Sparkles } from 'lucide-react';
 import './ImageWithPlaceholder.css';
 
@@ -41,6 +41,14 @@ export default function ImageWithPlaceholder({
 
   const activeSrc = error ? (fallbackSrc || '') : src;
 
+  const handleImgRef = useCallback((el) => {
+    imgRef.current = el;
+    // Immediate check when DOM element attaches (e.g. from memory cache)
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, []);
+
   return (
     <div 
       className={`stellar-image-wrapper ${containerClassName}`}
@@ -62,13 +70,7 @@ export default function ImageWithPlaceholder({
       {/* ─── Actual Image Asset with Progressive Fade-In ─── */}
       {activeSrc ? (
         <img
-          ref={(el) => {
-            imgRef.current = el;
-            // Immediate check when DOM element attaches (e.g. from memory cache)
-            if (el && el.complete && el.naturalWidth > 0 && !loaded) {
-              setLoaded(true);
-            }
-          }}
+          ref={handleImgRef}
           src={activeSrc}
           alt={alt}
           width={width}

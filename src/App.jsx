@@ -1,5 +1,5 @@
 import React, { useEffect, useState, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { MainframeProvider, useMainframe } from './context/MainframeContext';
 import { DataLoaderProvider, useDataLoader } from './context/DataLoaderContext';
@@ -8,20 +8,18 @@ import StellarCryoLoader from './components/StellarCryoLoader';
 import StellarBackground from './components/StellarBackground';
 import { ScaffoldPanel, ScaffoldBlock } from './components/common/LoadingScaffold';
 
-// Lazy-load PortfolioSPA, AdminDashboard & ScaffoldsPreview to keep initial opening bundle ultra-lean (<150KB)
+// Lazy-load PortfolioSPA & AdminDashboard to keep initial opening bundle ultra-lean (<150KB)
 const PortfolioSPA = lazy(() => import('./components/PortfolioSPA'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard.jsx'));
-const ScaffoldsPreview = lazy(() => import('./pages/ScaffoldsPreview.jsx'));
 
 function AppContent() {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
-  const isScaffoldsRoute = location.pathname.startsWith('/scaffolds');
   const { isAccessingMainframe, mainframeProgress, isReturning, returnProgress } = useMainframe();
 
   const hasEnteredSession = typeof window !== 'undefined' && sessionStorage.getItem('kweyl_stellar_entered') === 'true';
 
-  const [loaderExited, setLoaderExited] = useState(isAdminRoute || isScaffoldsRoute || hasEnteredSession);
+  const [loaderExited, setLoaderExited] = useState(isAdminRoute || hasEnteredSession);
   const [isWarping, setIsWarping] = useState(false);
   const [activeSection, setActiveSection] = useState(0);
 
@@ -38,7 +36,7 @@ function AppContent() {
   return (
     <>
       {/* Loading screen with simultaneous data-driven icon loading progression */}
-      {!loaderExited && !isAdminRoute && !isScaffoldsRoute && (
+      {!loaderExited && !isAdminRoute && (
         <StellarCryoLoader
           onWarpStart={() => setIsWarping(true)}
           onExited={() => {
@@ -104,14 +102,7 @@ function AppContent() {
             </Suspense>
           } 
         />
-        <Route 
-          path="/scaffolds" 
-          element={
-            <Suspense fallback={null}>
-              <ScaffoldsPreview />
-            </Suspense>
-          } 
-        />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
   );

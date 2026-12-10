@@ -127,7 +127,7 @@ USING (
   AND ((select auth.jwt() ->> 'email') = 'chrislamera0408@gmail.com')
 );
 
--- 4. Initial Seed Data (All Existing Projects + M7 Grand Prix + The Pickle)
+-- 4. Initial Seed Data (Active Portfolio Projects)
 INSERT INTO projects (id, title, tag, category, description, skills, "githubUrl", "demoUrl", status, photos, "isInferred", sort_order)
 VALUES
   (
@@ -138,25 +138,11 @@ VALUES
     'High-octane interactive Formula 1 event portal featuring a real-time Three.js 3D race circuit viewer, dynamic telemetry HUD, custom audio controller, driver registration, and Supabase backend.',
     '["React", "TypeScript", "Three.js", "React Three Fiber", "Supabase", "Framer Motion", "Tailwind CSS", "Canvas Confetti", "Web Audio API"]'::jsonb,
     'https://github.com/Qualestrom/m7-grand-prix-rsvp',
-    'https://m7-grand-prix.vercel.app',
+    'https://matty-invite.vercel.app/',
     'deployed',
     '[]'::jsonb,
     false,
     1
-  ),
-  (
-    'the-pickle',
-    'The Pickle',
-    'Mobile Platform & Booking Engine',
-    'Full-Stack & Mobile Architecture',
-    'Enterprise-grade cross-platform community and venue management application engineered with React Native, Expo, and Supabase, featuring interactive court scheduling, real-time booking engines, push notifications, and geolocation.',
-    '["React Native", "Expo", "TypeScript", "Supabase", "PostgreSQL", "RLS", "Real-Time Subscriptions", "Push Notifications", "Geospatial Queries"]'::jsonb,
-    'https://github.com/Qualestrom/the-pickle',
-    '',
-    'deployed',
-    '[]'::jsonb,
-    false,
-    2
   ),
   (
     '4qZN2lGENZnbe2gBZtNy',
@@ -170,7 +156,7 @@ VALUES
     'deployed',
     '["/assets/recovered/projects/Screenshot 2026-09-06 112431.png", "/assets/recovered/projects/Screenshot 2026-09-06 112550.png", "/assets/recovered/projects/Screenshot 2026-09-06 112739.png"]'::jsonb,
     false,
-    3
+    2
   ),
   (
     '5',
@@ -179,12 +165,12 @@ VALUES
     'Cloud & Infrastructure',
     'Modular e-learning platform integrating React, Konva.js, and Supabase to simulate complex mechatronics training boards with real-time state validation and circuit logic verification.',
     '["TypeScript", "React", "Konva.js", "Supabase", "Tailwind CSS", "HTML5 Canvas"]'::jsonb,
-    'https://github.com/Qualestrom/creotec-mechalab-x',
+    '',
     'https://creotec-mechalab-x.vercel.app',
     'confidential',
     '["/assets/recovered/projects/Screenshot 2026-08-29 213630.png", "/assets/recovered/projects/image (1).png", "/assets/recovered/projects/image (2).png", "/assets/recovered/projects/image.png"]'::jsonb,
     false,
-    4
+    3
   ),
   (
     '8WwyyZQN51XRGUEiJiAC',
@@ -198,7 +184,7 @@ VALUES
     'confidential',
     '["/assets/recovered/projects/Screenshot 2026-09-06 101759.png", "/assets/recovered/projects/Screenshot 2026-09-06 101834.png"]'::jsonb,
     false,
-    5
+    4
   )
 ON CONFLICT (id) DO UPDATE SET
   title = EXCLUDED.title,

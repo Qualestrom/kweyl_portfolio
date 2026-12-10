@@ -90,6 +90,18 @@ const ProjectMediaSlider = ({
     }
   }, [photos.length, photoIndex]);
 
+  // Preload all gallery photos for the active slide so crossfade transitions are instant
+  useEffect(() => {
+    if (!isCurrentSlide || !photos || photos.length <= 1) return;
+    photos.forEach((rawUrl) => {
+      const url = resolveAssetUrl(rawUrl);
+      if (url && typeof window !== 'undefined') {
+        const img = new window.Image();
+        img.src = url;
+      }
+    });
+  }, [isCurrentSlide, photos]);
+
   // Automatic slideshow transition when there are multiple photos (every 4.5s, pauses on hover)
   useEffect(() => {
     if (!isCurrentSlide || photos.length <= 1 || isHovered || isReordering) return;
@@ -390,20 +402,8 @@ const FALLBACK_PROJECTS = [
     category: 'Web Graphics & Event Platform',
     description: 'High-octane interactive Formula 1 event portal featuring a real-time Three.js 3D race circuit viewer, dynamic telemetry HUD, custom audio controller, driver registration, and Supabase backend.',
     skills: ['React', 'TypeScript', 'Three.js', 'React Three Fiber', 'Supabase', 'Framer Motion', 'Tailwind CSS', 'Canvas Confetti', 'Web Audio API'],
-    demoUrl: 'https://m7-grand-prix.vercel.app',
+    demoUrl: 'https://matty-invite.vercel.app/',
     githubUrl: 'https://github.com/Qualestrom/m7-grand-prix-rsvp',
-    status: 'deployed',
-    photos: []
-  },
-  {
-    id: 'the-pickle',
-    title: 'The Pickle',
-    tag: 'Mobile Platform & Booking Engine',
-    category: 'Full-Stack Mobile Architecture',
-    description: 'Enterprise-grade cross-platform community and venue management application engineered with React Native, Expo, and Supabase, featuring interactive court scheduling, real-time booking engines, push notifications, and geolocation.',
-    skills: ['React Native', 'Expo', 'TypeScript', 'Supabase', 'PostgreSQL', 'RLS', 'Real-Time Subscriptions', 'Push Notifications', 'Geospatial Queries'],
-    demoUrl: '',
-    githubUrl: 'https://github.com/Qualestrom/the-pickle',
     status: 'deployed',
     photos: []
   },
@@ -431,7 +431,7 @@ const FALLBACK_PROJECTS = [
     description: 'Modular e-learning platform integrating React, Konva.js, and Supabase to simulate complex mechatronics training boards with real-time state validation and circuit logic verification.',
     skills: ['TypeScript', 'React', 'Konva.js', 'Supabase', 'Tailwind CSS', 'HTML5 Canvas'],
     demoUrl: 'https://creotec-mechalab-x.vercel.app',
-    githubUrl: 'https://github.com/Qualestrom/creotec-mechalab-x',
+    githubUrl: '',
     status: 'confidential',
     photos: [
       '/assets/recovered/projects/Screenshot 2026-08-29 213630.webp',
@@ -815,6 +815,16 @@ export default function ProjectsShowcase({ isAdmin = false }) {
     setProjects(prev => prev.map(p =>
       p.id === projectId ? { ...p, status: nextStatus } : p
     ));
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.from('projects').update({ status: nextStatus }).eq('id', projectId);
+      } catch (err) {
+        console.warn('Status update Supabase fallback:', err);
+      }
+      return;
+    }
+
     try {
       await updateDoc(doc(db, 'projects', projectId), { status: nextStatus });
     } catch (err) {
@@ -889,7 +899,11 @@ export default function ProjectsShowcase({ isAdmin = false }) {
           isInferred: Boolean(metadata.isInferred),
         };
 
-        await updateDoc(doc(db, 'projects', projectId), overwritePayload);
+        if (isSupabaseConfigured && supabase) {
+          await supabase.from('projects').update(overwritePayload).eq('id', projectId);
+        } else {
+          await updateDoc(doc(db, 'projects', projectId), overwritePayload);
+        }
 
         setProjects(prev => prev.map(p =>
           p.id === projectId ? { ...p, ...overwritePayload } : p
@@ -910,6 +924,14 @@ export default function ProjectsShowcase({ isAdmin = false }) {
     setProjects(prev => prev.map(p =>
       p.id === projectId ? { ...p, isInferred: false } : p
     ));
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.from('projects').update({ isInferred: false }).eq('id', projectId);
+      } catch (err) {
+        console.warn('Confirm inferred Supabase fallback:', err);
+      }
+      return;
+    }
     try {
       await updateDoc(doc(db, 'projects', projectId), { isInferred: false });
     } catch (err) {
@@ -1032,12 +1054,20 @@ export default function ProjectsShowcase({ isAdmin = false }) {
       const currentProj = projects.find(p => p.id === projectId);
       const updatedPhotos = (currentProj?.photos || []).filter(u => u !== photoUrl);
 
-      try {
-        await updateDoc(doc(db, 'projects', projectId), {
-          photos: updatedPhotos
-        });
-      } catch (err) {
-        console.warn('Firestore remove photo fallback:', err);
+      if (isSupabaseConfigured && supabase) {
+        try {
+          await supabase.from('projects').update({ photos: updatedPhotos }).eq('id', projectId);
+        } catch (err) {
+          console.warn('Supabase remove photo fallback:', err);
+        }
+      } else {
+        try {
+          await updateDoc(doc(db, 'projects', projectId), {
+            photos: updatedPhotos
+          });
+        } catch (err) {
+          console.warn('Firestore remove photo fallback:', err);
+        }
       }
 
       setProjects(prev => prev.map(p => {
@@ -1059,6 +1089,11 @@ export default function ProjectsShowcase({ isAdmin = false }) {
         }
         return p;
       }));
+
+      if (isSupabaseConfigured && supabase) {
+        await supabase.from('projects').update({ photos: newPhotosArray }).eq('id', projectId);
+        return;
+      }
 
       await updateDoc(doc(db, 'projects', projectId), {
         photos: newPhotosArray

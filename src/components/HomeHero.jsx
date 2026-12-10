@@ -543,7 +543,7 @@ export default function HomeHero({
                   key={link.id || link.url}
                   href={ensureAbsoluteUrl(link.url)} 
                   target="_blank" 
-                  rel="noreferrer" 
+                  rel="noopener noreferrer" 
                   className="home-hero-social-link"
                   aria-label={link.label || link.url}
                   title={link.label || link.url}

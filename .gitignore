@@ -40,9 +40,17 @@ dist-ssr/
 *.sln
 *.sw?
 
-# Agent skills
-.agent/skills/
-.agents/skills/
+# Internal AI-agent scaffolding & local backups
+.agent/
+.agents/
+.gemini/
+.gsd/
+adapters/
+backup/
+AGENTS.md
+GSD-STYLE.md
+PROJECT_RULES.md
+model_capabilities.yaml
 
 # Scratch & test scripts
 scratch/

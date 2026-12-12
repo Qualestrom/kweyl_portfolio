@@ -1,0 +1,254 @@
+/* ============================================================
+   AdminDashboard — Stellar-Cryo Admin Login & Session Shell
+   Consistent with MaintenanceOverlay & vertical revamp tokens
+   ============================================================ */
+
+.admin-viewport {
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 16px 32px;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  z-index: 10;
+}
+
+.admin-ambient-grid {
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(circle at 50% 48%, black 20%, transparent 78%);
+  -webkit-mask-image: radial-gradient(circle at 50% 48%, black 20%, transparent 78%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-theme='dark'] .admin-ambient-grid {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+}
+
+/* Hairline HUD Corner Brackets */
+.admin-corner {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: rgba(14, 165, 233, 0.5);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 3;
+}
+
+[data-theme='dark'] .admin-corner {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.admin-corner--tl {
+  top: 12px;
+  left: 12px;
+  border-width: 1.5px 0 0 1.5px;
+  border-top-left-radius: 4px;
+}
+
+.admin-corner--tr {
+  top: 12px;
+  right: 12px;
+  border-width: 1.5px 1.5px 0 0;
+  border-top-right-radius: 4px;
+}
+
+.admin-corner--bl {
+  bottom: 12px;
+  left: 12px;
+  border-width: 0 0 1.5px 1.5px;
+  border-bottom-left-radius: 4px;
+}
+
+.admin-corner--br {
+  bottom: 12px;
+  right: 12px;
+  border-width: 0 1.5px 1.5px 0;
+  border-bottom-right-radius: 4px;
+}
+
+/* Orbital Shield Emblem */
+.admin-emblem {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-emblem-orbit--outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px dashed rgba(14, 165, 233, 0.35);
+}
+
+.admin-emblem-orbit--inner {
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  border: 1px solid rgba(14, 165, 233, 0.22);
+  border-top-color: rgba(14, 165, 233, 0.85);
+}
+
+.admin-emblem-satellite {
+  position: absolute;
+  top: -2.5px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: #0ea5e9;
+  box-shadow: 0 0 8px rgba(14, 165, 233, 0.75);
+}
+
+[data-theme='dark'] .admin-emblem-satellite {
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+}
+
+.admin-emblem-core {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(14, 165, 233, 0.12);
+  border: 1px solid rgba(14, 165, 233, 0.32);
+  color: #0284c7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-theme='dark'] .admin-emblem-core {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+
+@keyframes adminOrbitCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes adminOrbitCCW {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes adminDotPulse {
+  0%,
+  100% {
+    transform: scale(0.88);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+}
+
+@keyframes adminScan {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.admin-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0ea5e9;
+  box-shadow: 0 0 8px rgba(14, 165, 233, 0.7);
+}
+
+[data-theme='dark'] .admin-status-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+}
+
+.admin-scan-track {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.24);
+  overflow: hidden;
+}
+
+.admin-scan-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, #0ea5e9, #38bdf8, transparent);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+}
+
+/* Opt-in to non-essential motion only when reduced motion is not requested */
+@media (prefers-reduced-motion: no-preference) {
+  .admin-emblem-orbit--outer {
+    animation: adminOrbitCW 18s linear infinite;
+  }
+
+  .admin-emblem-orbit--inner {
+    animation: adminOrbitCCW 9s linear infinite;
+  }
+
+  .admin-status-dot {
+    animation: adminDotPulse 2s ease-in-out infinite;
+  }
+
+  .admin-scan-bar {
+    animation: adminScan 2.4s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-scan-bar {
+    left: 31%;
+  }
+}
+
+/* Blend browser autofill cleanly into glass inputs in both Light and Dark themes */
+.admin-field-input:-webkit-autofill,
+.admin-field-input:-webkit-autofill:hover,
+.admin-field-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0f172a;
+  box-shadow: 0 0 0 1000px #f8fafc inset;
+  caret-color: #0f172a;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+[data-theme='dark'] .admin-field-input:-webkit-autofill,
+[data-theme='dark'] .admin-field-input:-webkit-autofill:hover,
+[data-theme='dark'] .admin-field-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f8fafc;
+  box-shadow: 0 0 0 1000px #0f172a inset;
+  caret-color: #f8fafc;
+}

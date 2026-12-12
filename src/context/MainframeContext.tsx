@@ -28,6 +28,11 @@ const MainframeContext = createContext<MainframeContextValue>({
 
 export const useMainframe = (): MainframeContextValue => useContext(MainframeContext);
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export function MainframeProvider({ children }: { children: ReactNode }) {
   const [isAccessingMainframe, setIsAccessingMainframe] = useState(false);
   const [mainframeProgress, setMainframeProgress] = useState(0);
@@ -35,15 +40,27 @@ export function MainframeProvider({ children }: { children: ReactNode }) {
   const [returnProgress, setReturnProgress] = useState(0);
 
   const animFrameRef = useRef<number | null>(null);
+  const finishTimerRef = useRef<number | null>(null);
   const navigate = useNavigate();
 
-  // Trigger: Public Portfolio -> Admin (Moon flies to center, rotates to Dark Side Logic Core, then docks to Admin)
+  useEffect(() => {
+    return () => {
+      if (animFrameRef.current !== null) {
+        cancelAnimationFrame(animFrameRef.current);
+      }
+      if (finishTimerRef.current !== null) {
+        window.clearTimeout(finishTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Trigger: Public Portfolio -> Admin (Smooth orbital arc & 180° eclipse rotation)
   const triggerMainframeAccess = useCallback(() => {
     if (isAccessingMainframe || isReturning) return;
     setIsAccessingMainframe(true);
     setMainframeProgress(0);
 
-    const DURATION = 2300; // ms: cinematic orbital flight directly in front of Dark Side
+    const DURATION = prefersReducedMotion() ? 220 : 1350;
     const startTime = performance.now();
 
     const animate = (now: number) => {
@@ -54,12 +71,13 @@ export function MainframeProvider({ children }: { children: ReactNode }) {
       if (progress < 1) {
         animFrameRef.current = requestAnimationFrame(animate);
       } else {
-        // Complete transition: navigate to /admin
+        animFrameRef.current = null;
         navigate('/admin');
-        setTimeout(() => {
+        finishTimerRef.current = window.setTimeout(() => {
+          finishTimerRef.current = null;
           setIsAccessingMainframe(false);
           setMainframeProgress(0);
-        }, 250);
+        }, 240);
       }
     };
 
@@ -72,7 +90,7 @@ export function MainframeProvider({ children }: { children: ReactNode }) {
     setIsReturning(true);
     setReturnProgress(0);
 
-    const DURATION = 1600; // ms: reverse orbital departure back to Light Side
+    const DURATION = prefersReducedMotion() ? 200 : 950;
     const startTime = performance.now();
 
     const animate = (now: number) => {
@@ -83,12 +101,13 @@ export function MainframeProvider({ children }: { children: ReactNode }) {
       if (progress < 1) {
         animFrameRef.current = requestAnimationFrame(animate);
       } else {
-        // Complete return: navigate to /
+        animFrameRef.current = null;
         navigate('/');
-        setTimeout(() => {
+        finishTimerRef.current = window.setTimeout(() => {
+          finishTimerRef.current = null;
           setIsReturning(false);
           setReturnProgress(0);
-        }, 200);
+        }, 220);
       }
     };
 

@@ -170,13 +170,13 @@ function AppContent() {
           path="/admin" 
           element={
             <Suspense fallback={
-              <div className="min-h-screen bg-[#050811] flex items-center justify-center p-6">
+              <div className="min-h-screen bg-slate-50 dark:bg-[#050811] flex items-center justify-center p-6">
                 <ScaffoldPanel className="w-full max-w-sm p-7 flex flex-col items-center gap-4 text-center">
-                  <div className="w-12 h-12 rounded-full border border-cyan-400/30 flex items-center justify-center">
-                    <span className="w-3 h-3 rounded-full bg-cyan-400 animate-ping" />
+                  <div className="w-12 h-12 rounded-full border border-sky-500/30 dark:border-cyan-400/30 flex items-center justify-center">
+                    <span className="w-3 h-3 rounded-full bg-sky-500 dark:bg-cyan-400 animate-ping" />
                   </div>
-                  <div className="text-xs font-mono text-cyan-400 tracking-wider">
-                    SYNCHRONIZING MAINFRAME...
+                  <div className="text-xs font-mono text-sky-600 dark:text-cyan-400 tracking-wider">
+                    LOADING ADMIN CONSOLE...
                   </div>
                   <ScaffoldBlock width="80%" height="14px" rounded="rounded" />
                   <ScaffoldBlock width="60%" height="12px" rounded="rounded" />

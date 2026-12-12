@@ -1,120 +1,111 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Terminal, ShieldCheck, Cpu } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { Shield, ArrowLeft } from 'lucide-react';
 import { useMainframe } from '../context/MainframeContext';
 import './MainframeAccessHUD.css';
 
-const RANDOM_HEX = [
-  '0x7E4A9F', '0x88CE12', '0x91F0B4', '0x0284C7',
-  '0x00F0FF', '0x38BDF8', '0xE0F2FE', '0x10B981'
-];
-
 export default function MainframeAccessHUD() {
-  const { isAccessingMainframe, mainframeProgress } = useMainframe();
-  const [hexToken, setHexToken] = useState('0x7E4A9F');
+  const {
+    isAccessingMainframe,
+    mainframeProgress,
+    isReturning,
+    returnProgress,
+  } = useMainframe();
+  const prefersReducedMotion = useReducedMotion();
 
-  // Cycle rapid cryptographic tokens
-  useEffect(() => {
-    if (!isAccessingMainframe) return;
-    const interval = setInterval(() => {
-      setHexToken(RANDOM_HEX[Math.floor(Math.random() * RANDOM_HEX.length)]);
-    }, 120);
-    return () => clearInterval(interval);
-  }, [isAccessingMainframe]);
+  if (typeof document === 'undefined') return null;
 
-  if (!isAccessingMainframe && mainframeProgress <= 0) return null;
+  const isActive = isAccessingMainframe || isReturning;
+  const mode = isAccessingMainframe ? 'entering' : 'returning';
+  const rawProgress = isAccessingMainframe ? mainframeProgress : returnProgress;
+  const progress = Math.max(0, Math.min(1, rawProgress || 0));
+  const pct = Math.round(progress * 100);
 
-  const pct = Math.round(mainframeProgress * 100);
+  const stageLabel =
+    mode === 'entering'
+      ? progress < 0.38
+        ? 'Securing session channel'
+        : progress < 0.78
+          ? 'Preparing admin controls'
+          : 'Opening admin console'
+      : progress < 0.5
+        ? 'Closing admin view'
+        : 'Restoring public portfolio';
 
   const hudContent = (
     <AnimatePresence>
-      {isAccessingMainframe && (
+      {isActive && (
         <motion.div
-          className="mainframe-hud-overlay"
+          key="admin-transition-veil"
+          className="cryo-transition-overlay"
+          role="status"
+          aria-live="polite"
+          aria-label={mode === 'entering' ? 'Entering Admin Mode' : 'Returning to Portfolio'}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.28 }}
+          transition={{ duration: prefersReducedMotion ? 0.14 : 0.24, ease: [0.16, 1, 0.3, 1] }}
         >
-          {/* Holographic grid and tech brackets */}
-          <div className="mainframe-hud-grid" />
-          <div className="mainframe-hud-bracket mainframe-hud-bracket--tl" />
-          <div className="mainframe-hud-bracket mainframe-hud-bracket--tr" />
-          <div className="mainframe-hud-bracket mainframe-hud-bracket--bl" />
-          <div className="mainframe-hud-bracket mainframe-hud-bracket--br" />
-
-          {/* Top Telemetry Header */}
-          <div className="mainframe-hud-header">
-            <div className="mainframe-hud-header-badge">
-              <span className="mainframe-hud-header-dot" />
-              <span>PROJECT MOONGAZER</span>
-            </div>
-            <span>// CELESTIAL LOGIC BUS: ACTIVE</span>
-          </div>
-
-          {/* Centered Holographic Targeting Reticle */}
-          <div className="mainframe-hud-reticle">
-            <div className="mainframe-hud-reticle-ring" />
-            <div className="mainframe-hud-reticle-ring--outer" />
-            <div className="mainframe-hud-reticle-crosshair-h" />
-            <div className="mainframe-hud-reticle-crosshair-v" />
-            <div className="mainframe-hud-reticle-lock-text">
-              {pct < 28 && "ORBITAL FLY-BY // APPROACHING..."}
-              {pct >= 28 && pct < 62 && "CELESTIAL AXIS SHIFT // 180°"}
-              {pct >= 62 && pct < 82 && "IN FRONT OF DARK SIDE // TARGET LOCKED"}
-              {pct >= 82 && "TERMINAL DOCKING // SNEZHNAYA SECURE"}
-            </div>
-          </div>
-
-          {/* Bottom Telemetry Card */}
+          <div className="cryo-transition-grid" aria-hidden="true" />
           <motion.div
-            className="mainframe-hud-card"
-            initial={{ scale: 0.94, y: 24, opacity: 0 }}
-            animate={{ scale: 1, y: 0, opacity: 1 }}
-            exit={{ scale: 0.96, opacity: 0 }}
-            transition={{ duration: 0.3 }}
+            className="cryo-transition-horizon"
+            aria-hidden="true"
+            initial={{ opacity: 0, scaleX: prefersReducedMotion ? 1 : 0.25 }}
+            animate={{ opacity: 1, scaleX: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0.14 : 0.45, ease: [0.16, 1, 0.3, 1] }}
+          />
+
+          <motion.div
+            className="cryo-transition-card"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.985 }}
+            transition={{ duration: prefersReducedMotion ? 0.14 : 0.28, ease: [0.16, 1, 0.3, 1] }}
           >
-            <div className="mainframe-hud-title-row">
-              <div className="mainframe-hud-title">
-                <Cpu className="mainframe-hud-title-icon" size={20} />
-                <span>Accessing Mainframe...</span>
-              </div>
-              <div style={{ fontSize: '11px', color: '#38BDF8', fontWeight: 600 }}>
-                AXIS ROTATION: 180°
-              </div>
+            {/* Hairline HUD Corner Brackets */}
+            <span className="cryo-transition-corner cryo-transition-corner--tl" aria-hidden="true" />
+            <span className="cryo-transition-corner cryo-transition-corner--tr" aria-hidden="true" />
+            <span className="cryo-transition-corner cryo-transition-corner--bl" aria-hidden="true" />
+            <span className="cryo-transition-corner cryo-transition-corner--br" aria-hidden="true" />
+
+            {/* Orbital Emblem */}
+            <div className="cryo-transition-emblem" aria-hidden="true">
+              <span className="cryo-transition-orbit--outer" />
+              <span className="cryo-transition-orbit--inner">
+                <span className="cryo-transition-satellite" />
+              </span>
+              <span className="cryo-transition-core">
+                {mode === 'entering' ? <Shield size={17} strokeWidth={2} /> : <ArrowLeft size={17} strokeWidth={2} />}
+              </span>
             </div>
 
-            <div className="mainframe-hud-code-block">
-              <div className="mainframe-hud-line">
-                <span style={{ color: '#64748B' }}>[0.1s]</span>
-                <span>HYPER-SPATIAL ORBITAL APPROACH ENGAGED</span>
-              </div>
-              <div className={`mainframe-hud-line ${pct >= 28 ? 'mainframe-hud-line--active' : ''}`}>
-                <span style={{ color: '#64748B' }}>[0.6s]</span>
-                <span>ROTATING CELESTIAL AXIS -&gt; HEMISPHERE: DARK SIDE</span>
-              </div>
-              <div className={`mainframe-hud-line ${pct >= 62 ? 'mainframe-hud-line--active' : ''}`}>
-                <span style={{ color: '#64748B' }}>[1.4s]</span>
-                <span>APPROACH COMPLETE: IN FRONT OF ARCHEOLUNAR LOGIC CORE</span>
-              </div>
-              <div className={`mainframe-hud-line ${pct >= 82 ? 'mainframe-hud-line--success' : ''}`}>
-                <span style={{ color: '#64748B' }}>[1.9s]</span>
-                <span>CIPHER DECRYPTED: WELCOME, ADMINISTRATOR</span>
-              </div>
+            {/* Eyebrow */}
+            <div className="cryo-transition-eyebrow">
+              <span className="cryo-transition-dot" aria-hidden="true" />
+              <span>{mode === 'entering' ? 'ADMIN CONSOLE' : 'PUBLIC PORTFOLIO'}</span>
             </div>
 
-            {/* Segmented Progress Bar */}
-            <div className="mainframe-hud-progress-wrap">
-              <div className="mainframe-hud-progress-bar-bg">
-                <div
-                  className="mainframe-hud-progress-bar-fill"
-                  style={{ width: `${pct}%` }}
+            {/* Headline */}
+            <h2 className="cryo-transition-title">
+              {mode === 'entering' ? 'Entering Admin Mode' : 'Returning to Portfolio'}
+            </h2>
+
+            {/* Stage Caption */}
+            <p className="cryo-transition-caption">{stageLabel}</p>
+
+            {/* Compositor-only Progress Track */}
+            <div className="cryo-transition-progress-wrap">
+              <div className="cryo-transition-track" aria-hidden="true">
+                <span
+                  className="cryo-transition-fill"
+                  style={{ transform: `scaleX(${progress})` }}
                 />
               </div>
-              <div className="mainframe-hud-meta-row">
-                <span>SECURITY LEVEL: FATUI MAINFRAME // LEVEL 5</span>
-                <span className="mainframe-hud-hex-stream">{hexToken} : {pct}%</span>
+              <div className="cryo-transition-meta">
+                <span>{mode === 'entering' ? 'KWEYL // ADMIN' : 'KWEYL // PORTFOLIO'}</span>
+                <span className="cryo-transition-pct">{pct}%</span>
               </div>
             </div>
           </motion.div>
@@ -123,5 +114,5 @@ export default function MainframeAccessHUD() {
     </AnimatePresence>
   );
 
-  return typeof document !== 'undefined' ? createPortal(hudContent, document.body) : null;
+  return createPortal(hudContent, document.body);
 }

@@ -2,15 +2,18 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase, isSupabaseConfigured } from '../supabase';
-import { Wrench, Eye, EyeOff, ShieldAlert, Check } from 'lucide-react';
+import { Wrench, ArrowUp } from 'lucide-react';
 import { useMainframe } from '../context/MainframeContext';
 import { useReportMilestone } from '../context/DataLoaderContext';
 import SectionLabels from './SectionLabels';
 import MobileNav from './MobileNav';
-import KeyboardHints from './KeyboardHints';
+import StellarScrollRail from './StellarScrollRail';
 import MaintenanceOverlay from './MaintenanceOverlay';
-import PullToRefresh from './PullToRefresh';
+import CommandPalette from './CommandPalette';
+import ResumeViewerOverlay from './ResumeViewerOverlay';
 import { DEFAULT_CONFIG, normalizeSocialLinks } from '../utils/defaultConfig';
+import { resolveAssetUrl } from '../utils/imageUtils';
+import { subscribeToActiveResume } from '../utils/resumeDb';
 
 // Sections
 import HomeHero from './HomeHero';
@@ -20,6 +23,7 @@ import CertificationsSection from '../sections/CertificationsSection';
 import ContactSection from '../sections/ContactSection';
 
 const SECTION_COUNT = 5;
+const SECTION_IDS = ['home', 'about', 'projects', 'certifications', 'contact'];
 
 export { DEFAULT_CONFIG };
 
@@ -34,7 +38,6 @@ export default function PortfolioSPA({
   onMaintenanceChange,
 }) {
   const [currentSection, setCurrentSection] = useState(0);
-  const [direction, setDirection] = useState(0);
   const [config, setConfig] = useState(() => {
     try {
       const cached = localStorage.getItem('portfolio_config');
@@ -52,8 +55,12 @@ export default function PortfolioSPA({
   });
   const [isConfigLoading, setIsConfigLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState('');
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isQuickResumeOpen, setIsQuickResumeOpen] = useState(false);
+  const [activeResumeData, setActiveResumeData] = useState(null);
   const { triggerMainframeAccess } = useMainframe();
   const reportMilestone = useReportMilestone();
+  const sectionRefs = useRef([]);
   const konamiIndexRef = useRef(0);
   const navigate = useNavigate();
 
@@ -153,155 +160,130 @@ export default function PortfolioSPA({
     setTimeout(() => setSaveStatus(''), 3000);
   }, []);
 
-  // Navigate to a section
+  // Navigate smoothly to a vertical section
   const navigateTo = useCallback((index) => {
-    if (index === currentSection) return;
     if (index < 0 || index >= SECTION_COUNT) return;
-    setDirection(index > currentSection ? 1 : -1);
+    const targetEl = sectionRefs.current[index];
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (index === 0) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     setCurrentSection(index);
     onSectionChange?.(index);
-  }, [currentSection, onSectionChange]);
+    const id = SECTION_IDS[index];
+    const nextUrl = index === 0 ? window.location.pathname : `#${id}`;
+    try {
+      window.history.replaceState(null, '', nextUrl);
+    } catch (_) {}
+  }, [onSectionChange]);
 
-  // ── Touch swipe & wheel navigation refs ───────────────────────────────────────
-  const touchStartRef = useRef({ x: 0, y: 0, time: 0, target: null });
-  const wheelCooldownRef = useRef(0);
+  // Lock body scroll only while opening loader screen blocks view; restore free vertical scrolling afterwards
+  const effectiveMaintenance =
+    typeof isMaintenanceOverride === 'boolean'
+      ? isMaintenanceOverride
+      : Boolean(config.isMaintenanceMode);
 
-  // ── Keyboard, Touch Swipe & Wheel Navigation ──────────────────────────────────
+  useEffect(() => {
+    const shouldLockScroll = !loaderExited && !isAdmin && !effectiveMaintenance;
+    if (shouldLockScroll) {
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = prevOverflow;
+      };
+    }
+    return undefined;
+  }, [loaderExited, isAdmin, effectiveMaintenance]);
+
+  // Honor initial URL hash (#about, #projects, #certifications, #contact) once entered
+  useEffect(() => {
+    if (!loaderExited && !isAdmin) return undefined;
+    const rawHash = window.location.hash.replace(/^#/, '').toLowerCase();
+    const targetIdx = SECTION_IDS.indexOf(rawHash);
+    if (targetIdx > 0) {
+      const timer = setTimeout(() => {
+        sectionRefs.current[targetIdx]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setCurrentSection(targetIdx);
+        onSectionChange?.(targetIdx);
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [loaderExited, isAdmin, onSectionChange]);
+
+  // Synchronize active section and 3D Frostmoon orbit position via IntersectionObserver
+  useEffect(() => {
+    if (effectiveMaintenance && !isAdmin) return undefined;
+    const panels = sectionRefs.current.filter(Boolean);
+    if (panels.length === 0 || typeof IntersectionObserver === 'undefined') return undefined;
+
+    const ratios = new Map();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const idx = Number(entry.target.getAttribute('data-section-index'));
+          if (!Number.isNaN(idx)) {
+            ratios.set(idx, entry.isIntersecting ? entry.intersectionRatio : 0);
+          }
+        });
+
+        let bestIdx = -1;
+        let bestRatio = 0;
+        ratios.forEach((ratio, idx) => {
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            bestIdx = idx;
+          }
+        });
+
+        if (bestIdx !== -1 && bestRatio > 0) {
+          setCurrentSection((prev) => (prev === bestIdx ? prev : bestIdx));
+          onSectionChange?.(bestIdx);
+        }
+      },
+      {
+        rootMargin: '-35% 0px -35% 0px',
+        threshold: [0, 0.15, 0.35],
+      }
+    );
+
+    panels.forEach((panel) => observer.observe(panel));
+    return () => observer.disconnect();
+  }, [effectiveMaintenance, isAdmin, onSectionChange, isConfigLoading]);
+
+  // Secret Konami Code Listener (preserves native scrolling and arrow keys)
   useEffect(() => {
     const konamiCode = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a', 'enter'];
 
     const handleKeyDown = (e) => {
-      // Check Konami Code
-      if (!isAdmin) {
-        const pressedKey = (e.key || '').toLowerCase();
-        const pressedCode = (e.code || '').toLowerCase();
-        const expectedKey = konamiCode[konamiIndexRef.current];
+      if (isAdmin) return;
+      const pressedKey = (e.key || '').toLowerCase();
+      const pressedCode = (e.code || '').toLowerCase();
+      const expectedKey = konamiCode[konamiIndexRef.current];
 
-        const isMatch = pressedKey === expectedKey ||
-          (expectedKey === 'b' && pressedCode === 'keyb') ||
-          (expectedKey === 'a' && pressedCode === 'keya') ||
-          (expectedKey === 'enter' && pressedCode === 'enter');
+      const isMatch = pressedKey === expectedKey ||
+        (expectedKey === 'b' && pressedCode === 'keyb') ||
+        (expectedKey === 'a' && pressedCode === 'keya') ||
+        (expectedKey === 'enter' && pressedCode === 'enter');
 
-        if (isMatch) {
-          konamiIndexRef.current++;
-          if (konamiIndexRef.current === konamiCode.length) {
-            triggerMainframeAccess();
-            konamiIndexRef.current = 0;
-            return;
-          }
-        } else {
+      if (isMatch) {
+        konamiIndexRef.current++;
+        if (konamiIndexRef.current === konamiCode.length) {
+          triggerMainframeAccess();
           konamiIndexRef.current = 0;
-          if (pressedKey === konamiCode[0] || pressedCode === 'arrowup') {
-            konamiIndexRef.current = 1;
-          }
         }
-      }
-
-      // Arrow key navigation (only if not in an input/textarea)
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        navigateTo(Math.min(currentSection + 1, SECTION_COUNT - 1));
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        navigateTo(Math.max(currentSection - 1, 0));
-      }
-    };
-
-    // Touch Swipe handling (horizontal section page switching)
-    const handleTouchStart = (e) => {
-      if (!e.touches || e.touches.length === 0) return;
-      const touch = e.touches[0];
-      touchStartRef.current = {
-        x: touch.clientX,
-        y: touch.clientY,
-        time: Date.now(),
-        target: e.target,
-      };
-    };
-
-    const handleTouchEnd = (e) => {
-      if (!e.changedTouches || e.changedTouches.length === 0) return;
-      const touch = e.changedTouches[0];
-      const dx = touch.clientX - touchStartRef.current.x;
-      const dy = touch.clientY - touchStartRef.current.y;
-      const dt = Date.now() - touchStartRef.current.time;
-      const startTarget = touchStartRef.current.target;
-
-      // Ignore swipes inside inner carousels, inputs, buttons, modals, or mobile nav
-      const isInnerInteractive = startTarget && startTarget.closest && (
-        startTarget.closest('.project-media-slider') ||
-        startTarget.closest('.projects-carousel') ||
-        startTarget.closest('.certificates-carousel') ||
-        startTarget.closest('[data-no-swipe]') ||
-        startTarget.closest('input') ||
-        startTarget.closest('textarea') ||
-        startTarget.closest('.mobile-nav-root') ||
-        startTarget.closest('.stellar-modal-backdrop') ||
-        startTarget.closest('.admin-floating-toolbar')
-      );
-
-      if (isInnerInteractive) return;
-
-      // 80px horizontal travel threshold with horizontal dominance check
-      const isDeliberateSwipe = Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(dy) * 1.35;
-      const isFlick = Math.abs(dx) >= 45 && dt < 280 && Math.abs(dx) > Math.abs(dy) * 1.5;
-
-      if (isDeliberateSwipe || isFlick) {
-        if (dx < 0) {
-          // Swipe left -> advance to next section
-          navigateTo(Math.min(currentSection + 1, SECTION_COUNT - 1));
-        } else {
-          // Swipe right -> return to previous section
-          navigateTo(Math.max(currentSection - 1, 0));
-        }
-      }
-    };
-
-    // Wheel navigation (smooth section change with cooldown)
-    const handleWheel = (e) => {
-      if (Date.now() < wheelCooldownRef.current) return;
-      if (e.target.closest('input, textarea, .stellar-modal-backdrop, .mobile-nav-root, [data-prevent-wheel]')) return;
-
-      // Check if user is scrolling inside a vertically scrollable element
-      const scrollable = e.target.closest('.section-scrollable, .overflow-y-auto, [data-scrollable]');
-      if (scrollable) {
-        const isScrollingDown = e.deltaY > 0;
-        const isScrollingUp = e.deltaY < 0;
-        const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 8;
-        const atTop = scrollable.scrollTop <= 8;
-
-        if (isScrollingDown && !atBottom) return;
-        if (isScrollingUp && !atTop) return;
-      }
-
-      const absY = Math.abs(e.deltaY);
-      const absX = Math.abs(e.deltaX);
-      if (absY > 35 || absX > 35) {
-        const delta = absY >= absX ? e.deltaY : e.deltaX;
-        if (delta > 35) {
-          wheelCooldownRef.current = Date.now() + 650;
-          navigateTo(Math.min(currentSection + 1, SECTION_COUNT - 1));
-        } else if (delta < -35) {
-          wheelCooldownRef.current = Date.now() + 650;
-          navigateTo(Math.max(currentSection - 1, 0));
+      } else {
+        konamiIndexRef.current = 0;
+        if (pressedKey === konamiCode[0] || pressedCode === 'arrowup') {
+          konamiIndexRef.current = 1;
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('touchstart', handleTouchStart, { passive: true });
-    window.addEventListener('touchend', handleTouchEnd, { passive: true });
-    window.addEventListener('wheel', handleWheel, { passive: true });
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('touchstart', handleTouchStart);
-      window.removeEventListener('touchend', handleTouchEnd);
-      window.removeEventListener('wheel', handleWheel);
-    };
-  }, [currentSection, navigateTo, isAdmin, navigate]);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isAdmin, triggerMainframeAccess]);
 
   // Keep local config synced if root maintenance override updates via Realtime
   useEffect(() => {
@@ -314,11 +296,25 @@ export default function PortfolioSPA({
     }
   }, [isMaintenanceOverride]);
 
-  // ── If Maintenance Mode is Active & Viewer is NOT Admin ───────────────────────
-  const effectiveMaintenance =
-    typeof isMaintenanceOverride === 'boolean'
-      ? isMaintenanceOverride
-      : Boolean(config.isMaintenanceMode);
+  // Shared resume subscription + global Ctrl+K / Cmd+K shortcut for Command Palette
+  useEffect(() => {
+    const unsub = subscribeToActiveResume((data) => {
+      if (data) setActiveResumeData(data);
+    });
+    return () => unsub?.();
+  }, []);
+
+  useEffect(() => {
+    if (!(loaderExited || isAdmin) || (effectiveMaintenance && !isAdmin)) return undefined;
+    const handleGlobalShortcut = (e) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key || '').toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalShortcut);
+    return () => window.removeEventListener('keydown', handleGlobalShortcut);
+  }, [loaderExited, isAdmin, effectiveMaintenance]);
 
   if (effectiveMaintenance && !isAdmin) {
     return <MaintenanceOverlay />;
@@ -337,30 +333,151 @@ export default function PortfolioSPA({
 
   return (
     <>
-      <div 
+      {(loaderExited || isAdmin) && (
+        <>
+          <SectionLabels
+            activeSection={currentSection}
+            onNavigate={navigateTo}
+            isAdmin={isAdmin}
+            onLogout={onLogout}
+            onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          />
+
+          <CommandPalette
+            isOpen={isCommandPaletteOpen}
+            onClose={() => setIsCommandPaletteOpen(false)}
+            onNavigate={navigateTo}
+            onOpenResume={() => setIsQuickResumeOpen(true)}
+            config={config}
+          />
+
+          <ResumeViewerOverlay
+            isOpen={isQuickResumeOpen}
+            onClose={() => setIsQuickResumeOpen(false)}
+            resumeData={activeResumeData}
+            defaultCvUrl={resolveAssetUrl(config?.heroCvUrl || '/assets/recovered/resumes/Lamera_Resume.pdf')}
+          />
+
+          <StellarScrollRail
+            activeSection={currentSection}
+            onNavigate={navigateTo}
+          />
+
+          <MobileNav
+            activeSection={currentSection}
+            onNavigate={navigateTo}
+          />
+
+          {/* ─── Admin Floating Control Toolbar ─────────────────────────────── */}
+          {isAdmin && (
+            <div
+              className="admin-floating-toolbar"
+              style={{
+                position: 'fixed',
+                bottom: 'var(--admin-toolbar-bottom, 24px)',
+                right: '24px',
+                zIndex: 9999,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                background: 'var(--bg-secondary)',
+                border: '1px solid var(--cryo-glass-border)',
+                borderRadius: '40px',
+                padding: '8px 18px',
+                boxShadow: '0 12px 36px rgba(0,0,0,0.6), 0 0 20px rgba(0,0,0,0.3)',
+                fontFamily: 'Inter',
+                fontSize: '0.82rem',
+                color: 'var(--text-main)',
+                backdropFilter: 'blur(16px)',
+              }}
+            >
+              {/* Live Mode Indicator */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  background: config.isMaintenanceMode ? '#eab308' : '#22c55e',
+                  boxShadow: config.isMaintenanceMode ? '0 0 8px #eab308' : '0 0 8px #22c55e'
+                }} />
+                <span style={{ fontWeight: 700 }}>
+                  {config.isMaintenanceMode ? 'Maintenance Mode' : 'Live Site'}
+                </span>
+              </div>
+
+              {/* Maintenance Mode Toggle Button */}
+              <button
+                type="button"
+                onClick={toggleMaintenanceMode}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 14px',
+                  borderRadius: '20px',
+                  background: config.isMaintenanceMode ? 'rgba(234, 179, 8, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                  border: config.isMaintenanceMode ? '1px solid rgba(234, 179, 8, 0.5)' : '1px solid var(--cryo-glass-border)',
+                  color: config.isMaintenanceMode ? '#eab308' : 'var(--text-muted)',
+                  fontFamily: 'Inter',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                }}
+                title={config.isMaintenanceMode ? "Click to disable maintenance mode and show portfolio to visitors" : "Click to activate maintenance overlay for all visitors"}
+              >
+                <Wrench size={13} />
+                {config.isMaintenanceMode ? 'Viewers Blocked (Click to Set Live)' : 'Activate Maintenance Screen'}
+              </button>
+
+              {/* Save Status Toast */}
+              {saveStatus && (
+                <span style={{ color: 'var(--cryo-accent)', fontWeight: 500, borderLeft: '1px solid var(--cryo-glass-border)', paddingLeft: '10px' }}>
+                  {saveStatus}
+                </span>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      <div
         className="stellar-viewport-stage"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          perspective: 1200,
-          perspectiveOrigin: '50% 50%',
-          overflow: 'hidden',
-          width: '100vw',
-          height: '100vh',
-          pointerEvents: loaderExited ? 'auto' : 'none',
-        }}
+        style={
+          loaderExited || isAdmin
+            ? {
+                position: 'relative',
+                width: '100%',
+                minHeight: '100vh',
+                pointerEvents: 'auto',
+              }
+            : {
+                position: 'fixed',
+                inset: 0,
+                perspective: 1200,
+                perspectiveOrigin: '50% 50%',
+                overflow: 'hidden',
+                width: '100vw',
+                height: '100vh',
+                pointerEvents: 'none',
+              }
+        }
       >
-        <motion.div 
-          className="stellar-main stellar-main--full" 
-          style={{ 
-            width: '100%',
-            height: '100%',
-            overflow: 'hidden',
-            transformOrigin: '50% 50%',
-          }}
+        <motion.main
+          className="stellar-main stellar-main--full"
+          style={
+            loaderExited || isAdmin
+              ? { width: '100%' }
+              : {
+                  width: '100%',
+                  height: '100%',
+                  overflow: 'hidden',
+                  transformOrigin: '50% 50%',
+                }
+          }
           initial={false}
           animate={
-            loaderExited
+            loaderExited || isAdmin
               ? { opacity: 1, scale: 1, filter: 'blur(0px)' }
               : isWarping
               ? {
@@ -380,128 +497,82 @@ export default function PortfolioSPA({
               : { duration: 0.35, ease: 'easeOut' }
           }
         >
-        <SectionLabels 
-          activeSection={currentSection} 
-          onNavigate={navigateTo} 
-          isAdmin={isAdmin}
-          onLogout={onLogout}
-        />
-        <motion.div
-          className="stellar-camera-track"
-          animate={{ x: `${-currentSection * 100}vw` }}
-          transition={{
-            type: 'spring',
-            stiffness: 170,
-            damping: 26,
-            mass: 0.9,
-          }}
-        >
-          <div className="stellar-camera-panel" aria-hidden={currentSection !== 0}>
-            <HomeHero {...sharedProps} onNavigateProjects={() => navigateTo(2)} />
-          </div>
-          <div className="stellar-camera-panel" aria-hidden={currentSection !== 1}>
-            <AboutSection {...sharedProps} onNavigateContact={() => navigateTo(4)} />
-          </div>
-          <div className="stellar-camera-panel" aria-hidden={currentSection !== 2}>
-            <ProjectsSection isAdmin={isAdmin} />
-          </div>
-          <div className="stellar-camera-panel" aria-hidden={currentSection !== 3}>
-            <CertificationsSection isAdmin={isAdmin} />
-          </div>
-          <div className="stellar-camera-panel" aria-hidden={currentSection !== 4}>
-            <ContactSection {...sharedProps} />
-          </div>
-        </motion.div>
-
-        <KeyboardHints currentSection={currentSection} />
-
-        {/* ─── Pull Down to Refresh (Mobile / Touch) ───────────────────── */}
-        <PullToRefresh />
-
-        {/* ─── Mobile / Touch Bottom Navigation Bar ─────────────────────── */}
-        <MobileNav 
-          activeSection={currentSection} 
-          onNavigate={navigateTo} 
-        />
-
-        {/* ─── Admin Floating Control Toolbar ─────────────────────────────── */}
-        {isAdmin && (
-          <div 
-            className="admin-floating-toolbar"
-            style={{
-              position: 'fixed',
-              bottom: 'var(--admin-toolbar-bottom, 24px)',
-              right: '24px',
-              zIndex: 9999,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              background: 'var(--bg-secondary)',
-              border: '1px solid var(--cryo-glass-border)',
-              borderRadius: '40px',
-              padding: '8px 18px',
-              boxShadow: '0 12px 36px rgba(0,0,0,0.6), 0 0 20px rgba(0,0,0,0.3)',
-              fontFamily: 'Inter',
-              fontSize: '0.82rem',
-              color: 'var(--text-main)',
-              backdropFilter: 'blur(16px)',
-            }}
-          >
-            {/* Live Mode Indicator */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ 
-                width: '8px', 
-                height: '8px', 
-                borderRadius: '50%', 
-                background: config.isMaintenanceMode ? '#eab308' : '#22c55e', 
-                boxShadow: config.isMaintenanceMode ? '0 0 8px #eab308' : '0 0 8px #22c55e' 
-              }} />
-              <span style={{ fontWeight: 700 }}>
-                {config.isMaintenanceMode ? 'Maintenance Mode' : 'Live Site'}
-              </span>
+          <div className="stellar-scroll-track">
+            <div
+              id="home"
+              data-section-index={0}
+              ref={(el) => {
+                sectionRefs.current[0] = el;
+              }}
+              className="stellar-scroll-panel"
+            >
+              <HomeHero
+                {...sharedProps}
+                onNavigateProjects={() => navigateTo(2)}
+                onNavigateAbout={() => navigateTo(1)}
+              />
             </div>
 
-            {/* Maintenance Mode Toggle Button */}
-            <button
-              type="button"
-              onClick={toggleMaintenanceMode}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 14px',
-                borderRadius: '20px',
-                background: config.isMaintenanceMode ? 'rgba(234, 179, 8, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-                border: config.isMaintenanceMode ? '1px solid rgba(234, 179, 8, 0.5)' : '1px solid var(--cryo-glass-border)',
-                color: config.isMaintenanceMode ? '#eab308' : 'var(--text-muted)',
-                fontFamily: 'Inter',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
+            <div
+              id="about"
+              data-section-index={1}
+              ref={(el) => {
+                sectionRefs.current[1] = el;
               }}
-              title={config.isMaintenanceMode ? "Click to disable maintenance mode and show portfolio to visitors" : "Click to activate maintenance overlay for all visitors"}
+              className="stellar-scroll-panel"
             >
-              {config.isMaintenanceMode ? (
-                <>
-                  <Wrench size={13} /> Viewers Blocked (Click to Set Live)
-                </>
-              ) : (
-                <>
-                  <Wrench size={13} /> Activate Maintenance Screen
-                </>
-              )}
-            </button>
+              <AboutSection {...sharedProps} onNavigateContact={() => navigateTo(4)} />
+            </div>
 
-            {/* Save Status Toast */}
-            {saveStatus && (
-              <span style={{ color: 'var(--cryo-accent)', fontWeight: 500, borderLeft: '1px solid var(--cryo-glass-border)', paddingLeft: '10px' }}>
-                {saveStatus}
-              </span>
-            )}
+            <div
+              id="projects"
+              data-section-index={2}
+              ref={(el) => {
+                sectionRefs.current[2] = el;
+              }}
+              className="stellar-scroll-panel"
+            >
+              <ProjectsSection isAdmin={isAdmin} />
+            </div>
+
+            <div
+              id="certifications"
+              data-section-index={3}
+              ref={(el) => {
+                sectionRefs.current[3] = el;
+              }}
+              className="stellar-scroll-panel"
+            >
+              <CertificationsSection isAdmin={isAdmin} />
+            </div>
+
+            <div
+              id="contact"
+              data-section-index={4}
+              ref={(el) => {
+                sectionRefs.current[4] = el;
+              }}
+              className="stellar-scroll-panel"
+            >
+              <ContactSection {...sharedProps} />
+            </div>
+
+            {/* Restrained Classic Scroll Footer */}
+            <footer className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 pb-[calc(var(--mobile-nav-height,72px)+24px)] lg:pb-10">
+              <div className="border-t border-slate-300/60 dark:border-white/[0.08] pt-5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-slate-600 dark:text-slate-400">
+                <span>&copy; {new Date().getFullYear()} Christopher Lamera &middot; Santa Rosa, Laguna, PH</span>
+                <button
+                  type="button"
+                  onClick={() => navigateTo(0)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/80 dark:bg-slate-900/80 border border-slate-300/80 dark:border-white/[0.12] text-slate-800 dark:text-slate-200 hover:border-sky-500 dark:hover:border-sky-400 hover:text-sky-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                >
+                  <span>Back to Top</span>
+                  <ArrowUp size={13} aria-hidden="true" />
+                </button>
+              </div>
+            </footer>
           </div>
-        )}
-      </motion.div>
+        </motion.main>
       </div>
     </>
   );

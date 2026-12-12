@@ -1,33 +1,27 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { 
-  Mail, 
-  Send, 
-  Check, 
-  Copy, 
-  ExternalLink, 
-  FileText
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Mail,
+  Check,
+  Copy,
+  ExternalLink,
+  FileText,
 } from 'lucide-react';
 import { DynamicSocialIcon } from '../components/HomeHero';
 import ResumeViewerOverlay from '../components/ResumeViewerOverlay';
+import CryoSpotlightCard from '../components/common/CryoSpotlightCard';
+import MagneticButton from '../components/MagneticButton';
 import { ensureAbsoluteUrl, resolveAssetUrl } from '../utils/imageUtils';
 import { normalizeSocialLinks } from '../utils/defaultConfig';
 import { subscribeToActiveResume } from '../utils/resumeDb';
 import './ContactSection.css';
 
+const PRIMARY_EMAIL = 'chrislamera0408@gmail.com';
+
 export default function ContactSection({ config }) {
   const socials = normalizeSocialLinks(config?.heroSocials);
+  const copyTimerRef = useRef(null);
 
-  const primaryEmail = 'chrislamera0408@gmail.com';
-
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    subject: '',
-    message: ''
-  });
   const [copiedEmail, setCopiedEmail] = useState(false);
-  const [isSending, setIsSending] = useState(false);
   const [activeResumeData, setActiveResumeData] = useState(null);
   const [isResumeViewerOpen, setIsResumeViewerOpen] = useState(false);
 
@@ -35,79 +29,63 @@ export default function ContactSection({ config }) {
     const unsub = subscribeToActiveResume((data) => {
       if (data) setActiveResumeData(data);
     });
-    return () => unsub?.();
+    return () => {
+      unsub?.();
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
   }, []);
 
   const cvUrl = resolveAssetUrl(config?.heroCvUrl || '/assets/recovered/resumes/Lamera_Resume.pdf');
 
-  const handleChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-  };
-
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(primaryEmail);
+      await navigator.clipboard.writeText(PRIMARY_EMAIL);
       setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2400);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedEmail(false), 2400);
     } catch (_) {
-      // Fallback
+      // Clipboard API unavailable
     }
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setIsSending(true);
-
-    const subjectLine = formData.subject.trim()
-      ? formData.subject.trim()
-      : `Portfolio Inquiry from ${formData.name || 'Visitor'}`;
-    const subject = encodeURIComponent(subjectLine);
-    const body = encodeURIComponent(
-      `${formData.message}\n\n---\nFrom: ${formData.name || 'Anonymous'}${formData.email ? ` (${formData.email})` : ''}`
-    );
-
-    window.location.href = `mailto:${primaryEmail}?subject=${subject}&body=${body}`;
-    setTimeout(() => setIsSending(false), 1200);
-  };
-
   return (
-    <section className="section-viewport contact-viewport overflow-y-auto lg:overflow-hidden" id="contact-section">
-      <div className="section-content contact-section-content w-full flex flex-col justify-start lg:justify-center items-center px-4 sm:px-8 lg:pl-[210px] xl:pl-[250px] lg:pr-8 xl:pr-14 max-w-[1480px] lg:my-auto">
-        
-        <div className="contact-grid">
-          
-          {/* ─── Left Column: Essential Presence & Direct Channels ─── */}
-          <motion.div
-            className="contact-presence-column"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <div className="contact-presence-header-group">
-              <div className="contact-status-beacon">
-                <span className="contact-status-dot" />
-                <span className="contact-status-text">
-                  {config?.aboutStatus || 'Open to Full-Time Roles & Select Projects'}
-                </span>
+    <section className="section-viewport contact-viewport" id="contact-section">
+      <div className="section-content contact-section-content max-w-6xl mx-auto px-4 sm:px-8 w-full py-10 lg:py-16">
+        <CryoSpotlightCard className="contact-closing-card stellar-reveal rounded-3xl border border-slate-200/90 dark:border-white/[0.10] bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl p-6 sm:p-10 lg:p-12 shadow-[0_14px_40px_-8px_rgba(15,23,42,0.08)] dark:shadow-[0_16px_48px_rgba(0,0,0,0.48)]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            {/* ─── Left Column: Availability, Headline & Value Prop ─── */}
+            <div className="lg:col-span-7 flex flex-col items-start text-left">
+              <div className="flex flex-wrap items-center gap-2.5 mb-5">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-semibold tracking-wider uppercase bg-sky-100 dark:bg-cyan-500/10 text-sky-800 dark:text-cyan-300 border border-sky-300 dark:border-cyan-500/25">
+                  <span className="w-1.5 h-1.5 rotate-45 bg-sky-600 dark:bg-cyan-400" aria-hidden="true" />
+                  <span>04 / Contact</span>
+                </div>
+
+                <div className="contact-status-beacon">
+                  <span className="contact-status-dot" aria-hidden="true" />
+                  <span>{config?.aboutStatus || 'Open to Work'}</span>
+                </div>
               </div>
 
-              <h2 className="contact-headline">
-                Have a project or role in mind?{' '}
-                <span className="contact-headline-accent">Let&apos;s talk.</span>
+              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white font-['Outfit'] leading-tight mb-3">
+                Have a role or project in mind?{' '}
+                <span className="text-sky-600 dark:text-sky-400">Let&apos;s talk.</span>
               </h2>
 
-              <p className="contact-bio-lead">
-                Full-Stack Web &amp; Mobile Engineer based in the Philippines (UTC+8), building responsive systems with React, React Native, Flutter, and Supabase.
+              <p className="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed max-w-xl">
+                Based in the Philippines (UTC+8) — building responsive web and mobile applications
+                with React, React Native, Flutter, and Supabase.
               </p>
             </div>
 
-            {/* Direct Email Bar */}
-            <div className="contact-direct-actions">
+            {/* ─── Right Column: Direct Email, Resume & Profile Links ─── */}
+            <div className="lg:col-span-5 flex flex-col gap-3.5 w-full">
+              {/* Direct Email Bar with One-Click Copy */}
               <div className="contact-email-box">
                 <div className="contact-email-address-wrap">
-                  <Mail size={16} className="contact-email-icon" />
-                  <a href={`mailto:${primaryEmail}`} className="contact-email-address" title="Send email">
-                    {primaryEmail}
+                  <Mail size={16} className="contact-email-icon" aria-hidden="true" />
+                  <a href={`mailto:${PRIMARY_EMAIL}`} className="contact-email-address" title="Send email">
+                    {PRIMARY_EMAIL}
                   </a>
                 </div>
                 <button
@@ -119,22 +97,34 @@ export default function ContactSection({ config }) {
                 >
                   {copiedEmail ? (
                     <>
-                      <Check size={14} />
+                      <Check size={14} aria-hidden="true" />
                       <span>Copied</span>
                     </>
                   ) : (
                     <>
-                      <Copy size={14} />
+                      <Copy size={14} aria-hidden="true" />
                       <span>Copy</span>
                     </>
                   )}
                 </button>
               </div>
 
-              {/* Clean Social & Resume Row */}
-              <div className="contact-channels-list">
+              {/* Primary Resume Viewer / Download Trigger */}
+              <MagneticButton
+                type="button"
+                strength={0.14}
+                onClick={() => setIsResumeViewerOpen(true)}
+                className="w-full min-h-[46px] px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 dark:bg-sky-400 dark:hover:bg-sky-300 text-white dark:text-slate-950 font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+                title="View or download official resume PDF"
+              >
+                <FileText size={16} aria-hidden="true" />
+                <span>View / Download Resume</span>
+              </MagneticButton>
+
+              {/* Verified GitHub & LinkedIn Links */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {socials.map((social) => {
-                  const cleanLabel = (social.label || 'Link').replace(/\s*Profile$/i, '');
+                  const cleanLabel = (social.label || 'Profile').replace(/\s*Profile$/i, '');
                   return (
                     <a
                       key={social.id || social.url}
@@ -142,120 +132,18 @@ export default function ContactSection({ config }) {
                       target="_blank"
                       rel="noopener noreferrer"
                       className="contact-channel-pill"
-                      title={social.label}
+                      title={social.label || social.url}
                     >
                       <DynamicSocialIcon url={social.url} size={15} strokeWidth={1.75} />
                       <span>{cleanLabel}</span>
-                      <ExternalLink size={11} className="contact-channel-pill-arrow" />
+                      <ExternalLink size={12} className="contact-channel-pill-arrow" aria-hidden="true" />
                     </a>
                   );
                 })}
-
-                <button
-                  type="button"
-                  onClick={() => setIsResumeViewerOpen(true)}
-                  className="contact-channel-pill contact-channel-pill--cv cursor-pointer"
-                  title="View Resume PDF"
-                >
-                  <FileText size={14} className="text-sky-400" />
-                  <span>Resume / CV</span>
-                  <ExternalLink size={11} className="contact-channel-pill-arrow" />
-                </button>
               </div>
             </div>
-
-          </motion.div>
-
-          {/* ─── Right Column: Clean Message Card ─── */}
-          <motion.div
-            className="contact-bento-card contact-terminal-card"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <h3 className="contact-card-heading">Send a Message</h3>
-
-            <form onSubmit={handleSubmit} className="contact-form">
-              <div className="contact-form-row">
-                <div className="contact-input-group">
-                  <label htmlFor="contact-sender-name" className="contact-input-label">
-                    Name
-                  </label>
-                  <input
-                    id="contact-sender-name"
-                    type="text"
-                    name="name"
-                    autoComplete="name"
-                    className="contact-input"
-                    placeholder="Your name"
-                    required
-                    value={formData.name}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="contact-input-group">
-                  <label htmlFor="contact-sender-email" className="contact-input-label">
-                    Email
-                  </label>
-                  <input
-                    id="contact-sender-email"
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    className="contact-input"
-                    placeholder="you@example.com"
-                    required
-                    value={formData.email}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="contact-input-group">
-                <label htmlFor="contact-sender-subject" className="contact-input-label">
-                  Subject <span className="contact-label-optional">(Optional)</span>
-                </label>
-                <input
-                  id="contact-sender-subject"
-                  type="text"
-                  name="subject"
-                  className="contact-input"
-                  placeholder="Project inquiry, role opportunity, or hello"
-                  value={formData.subject}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="contact-input-group">
-                <label htmlFor="contact-sender-message" className="contact-input-label">
-                  Message
-                </label>
-                <textarea
-                  id="contact-sender-message"
-                  name="message"
-                  className="contact-textarea"
-                  placeholder="Tell me a bit about your project, timeline, or team..."
-                  required
-                  rows={4}
-                  value={formData.message}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="contact-btn-submit"
-                disabled={isSending}
-              >
-                <Send size={15} />
-                <span>{isSending ? 'Opening Mail Client...' : 'Send Message'}</span>
-              </button>
-            </form>
-          </motion.div>
-
-        </div>
-
+          </div>
+        </CryoSpotlightCard>
       </div>
 
       <ResumeViewerOverlay
@@ -267,4 +155,3 @@ export default function ContactSection({ config }) {
     </section>
   );
 }
-

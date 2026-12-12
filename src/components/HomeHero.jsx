@@ -5,6 +5,7 @@ import {
   Sparkles,
   FileText,
   Crop,
+  ChevronDown,
 } from 'lucide-react';
 import EditableText from './EditableText';
 import ImageCropperModal, { FRAME_ANIMATIONS } from './ImageCropperModal';
@@ -18,6 +19,7 @@ import { HeroScaffold } from './common/LoadingScaffold';
 import { DynamicSocialIcon } from './hero/DynamicSocialIcon';
 import HeroAvatarFrame from './hero/HeroAvatarFrame';
 import SocialLinksModal from './hero/SocialLinksModal';
+import MagneticButton from './MagneticButton';
 import './HomeHero.css';
 
 export { DynamicSocialIcon };
@@ -27,6 +29,7 @@ export default function HomeHero({
   isAdmin = false,
   onUpdateConfig,
   onNavigateProjects = null,
+  onNavigateAbout = null,
   isLoading = false,
 }) {
   if (isLoading) {
@@ -303,25 +306,25 @@ export default function HomeHero({
           {/* Action Buttons Row */}
           <div className="home-hero-actions">
             {onNavigateProjects ? (
-              <button onClick={onNavigateProjects} className="home-hero-btn-primary">
+              <MagneticButton onClick={onNavigateProjects} className="home-hero-btn-primary">
                 <EditableText 
                   text={btnPrimaryText} 
                   isAdmin={isAdmin} 
                   onSave={(v) => onUpdateConfig && onUpdateConfig('heroBtnPrimaryText', v)} 
                 />
-              </button>
+              </MagneticButton>
             ) : (
-              <a href="#projects" className="home-hero-btn-primary">
+              <MagneticButton as="a" href="#projects" className="home-hero-btn-primary">
                 <EditableText 
                   text={btnPrimaryText} 
                   isAdmin={isAdmin} 
                   onSave={(v) => onUpdateConfig && onUpdateConfig('heroBtnPrimaryText', v)} 
                 />
-              </a>
+              </MagneticButton>
             )}
 
             <div className="home-hero-btn-secondary-wrapper">
-              <button 
+              <MagneticButton
                 type="button"
                 onClick={() => setIsResumeViewerOpen(true)}
                 className="home-hero-btn-secondary"
@@ -332,7 +335,7 @@ export default function HomeHero({
                   isAdmin={isAdmin} 
                   onSave={(v) => onUpdateConfig && onUpdateConfig('heroBtnSecondaryText', v)} 
                 />
-              </button>
+              </MagneticButton>
 
               {isAdmin && (
                 <button 
@@ -352,17 +355,19 @@ export default function HomeHero({
           <div className="home-hero-socials-wrapper">
             <div className="home-hero-socials">
               {socials.map((link) => (
-                <a 
+                <MagneticButton
+                  as="a"
                   key={link.id || link.url}
-                  href={ensureAbsoluteUrl(link.url)} 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
+                  href={ensureAbsoluteUrl(link.url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="home-hero-social-link"
                   aria-label={link.label || link.url}
                   title={link.label || link.url}
+                  strength={0.28}
                 >
                   <DynamicSocialIcon url={link.url} size={20} strokeWidth={1.5} />
-                </a>
+                </MagneticButton>
               ))}
 
               {isAdmin && (
@@ -391,6 +396,22 @@ export default function HomeHero({
         />
 
       </div>
+
+      {/* ─── Subtle Vertical Scroll Cue ───────────────────────── */}
+      {onNavigateAbout && (
+        <button
+          type="button"
+          onClick={onNavigateAbout}
+          className="home-hero-scroll-cue"
+          aria-label="Scroll down to About section"
+        >
+          <span className="home-hero-scroll-cue-label">Scroll to explore</span>
+          <span className="home-hero-scroll-cue-line" aria-hidden="true">
+            <span className="home-hero-scroll-cue-pulse" />
+          </span>
+          <ChevronDown size={14} className="home-hero-scroll-cue-arrow" aria-hidden="true" />
+        </button>
+      )}
 
       {/* ─── MODAL 1: Image Cropper & Frame Animation Modal ─────────── */}
       <AnimatePresence>

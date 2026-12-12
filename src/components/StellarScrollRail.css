@@ -1,0 +1,198 @@
+/* ============================================================
+   StellarScrollRail — Custom Cryo Scrollbar Replacement & Top Beam
+   ============================================================ */
+
+.stellar-top-progress-wrap {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 650;
+  pointer-events: none;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.stellar-top-progress-beam {
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 55%, #67e8f9 100%);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes stellarTopProgressGrow {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+
+    .stellar-top-progress-beam {
+      animation: stellarTopProgressGrow auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+/* ─── Right-Edge Interactive Constellation Scroll Rail (Desktop >= 1024px) ─── */
+.stellar-scroll-rail {
+  position: fixed;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 500;
+  height: min(44vh, 320px);
+  width: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (max-width: 1023px) {
+  .stellar-scroll-rail {
+    display: none;
+  }
+}
+
+.stellar-scroll-rail-track {
+  position: relative;
+  width: 24px;
+  height: 100%;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.stellar-scroll-rail-line {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.22);
+}
+
+[data-theme='light'] .stellar-scroll-rail-line {
+  background: rgba(100, 116, 139, 0.28);
+}
+
+.stellar-scroll-rail-fill {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  margin-left: -1px;
+  transform-origin: 50% 0%;
+  transform: scaleY(0);
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #0284c7, #67e8f9);
+  pointer-events: none;
+}
+
+.stellar-scroll-rail-thumb {
+  position: absolute;
+  left: 50%;
+  top: 0%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 2px;
+  background: #67e8f9;
+  border: 1.5px solid #060913;
+  box-shadow: 0 0 14px rgba(103, 232, 249, 0.9), 0 0 4px rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+  z-index: 3;
+}
+
+[data-theme='light'] .stellar-scroll-rail-thumb {
+  background: #0284c7;
+  border-color: #ffffff;
+  box-shadow: 0 0 10px rgba(2, 132, 199, 0.55);
+}
+
+/* Constellation Section Nodes */
+.stellar-scroll-node {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.stellar-scroll-node-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.55);
+  transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+[data-theme='light'] .stellar-scroll-node-dot {
+  background: rgba(71, 85, 105, 0.55);
+}
+
+.stellar-scroll-node:hover .stellar-scroll-node-dot,
+.stellar-scroll-node.is-active .stellar-scroll-node-dot {
+  transform: scale(1.4);
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+}
+
+[data-theme='light'] .stellar-scroll-node:hover .stellar-scroll-node-dot,
+[data-theme='light'] .stellar-scroll-node.is-active .stellar-scroll-node-dot {
+  background: #0284c7;
+}
+
+.stellar-scroll-node-tooltip {
+  position: absolute;
+  right: 22px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: rgba(7, 12, 24, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: #e2e8f0;
+  font-family: 'JetBrains Mono', 'Inter', monospace;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme='light'] .stellar-scroll-node-tooltip {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(2, 132, 199, 0.3);
+  color: #0f172a;
+}
+
+.stellar-scroll-node:hover .stellar-scroll-node-tooltip,
+.stellar-scroll-node:focus-visible .stellar-scroll-node-tooltip {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stellar-scroll-node-dot,
+  .stellar-scroll-node-tooltip {
+    transition: none;
+  }
+}

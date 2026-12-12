@@ -1,40 +1,25 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { motion, useMotionValue, animate } from 'framer-motion';
+import React from 'react';
 import {
   Plus,
-  Trash2,
-  ChevronLeft,
-  ChevronRight,
   FolderGit2,
   X,
   Sparkles,
 } from 'lucide-react';
-import { ensureAbsoluteUrl, resolveAssetUrl } from '../utils/imageUtils';
-import useInputDevice from '../utils/useInputDevice';
+import { resolveAssetUrl } from '../utils/imageUtils';
 import { ProjectsScaffold } from './common/LoadingScaffold';
+import CryoSpotlightCard from './common/CryoSpotlightCard';
 import { useReportMilestone } from '../context/DataLoaderContext';
-import {
-  DEFAULT_PROJECT_IMAGES,
-  COLLAPSED_WIDTH_PX,
-  FULL_WIDTH_PX,
-  GAP_PX,
-  MARGIN_PX,
-} from './projects/projectsData';
+import { DEFAULT_PROJECT_IMAGES } from './projects/projectsData';
 import ProjectMediaSlider from './projects/ProjectMediaSlider';
 import ProjectDetailsOverlay from './projects/ProjectDetailsOverlay';
-import ProjectThumbnailsBar from './projects/ProjectThumbnailsBar';
 import useProjectsManager from './projects/useProjectsManager';
 
 export default function ProjectsShowcase({ isAdmin = false }) {
-  const { isTouch, isMobile } = useInputDevice();
   const reportMilestone = useReportMilestone();
-  const isTouchDevice = isTouch || isMobile;
 
   const {
     projects,
     loading,
-    index,
-    setIndex,
     uploading,
     addingSkillId,
     setAddingSkillId,
@@ -63,54 +48,7 @@ export default function ProjectsShowcase({ isAdmin = false }) {
     handlePushDefaults,
   } = useProjectsManager(reportMilestone);
 
-  const [isDragging, setIsDragging] = useState(false);
-  const containerRef = useRef(null);
-  const thumbnailsRef = useRef(null);
-  const x = useMotionValue(0);
-
   const displayedProjects = projects;
-
-  const activeProject = useMemo(() => {
-    return displayedProjects[index] || displayedProjects[0] || null;
-  }, [displayedProjects, index]);
-
-  const activeIndexNumber = useMemo(() => {
-    return String(Math.min(index + 1, displayedProjects.length)).padStart(2, '0');
-  }, [index, displayedProjects.length]);
-
-  // Main Carousel Animation
-  useEffect(() => {
-    if (!isDragging && containerRef.current) {
-      const containerWidth = containerRef.current.offsetWidth || 1;
-      const targetX = -index * containerWidth;
-
-      animate(x, targetX, {
-        type: 'spring',
-        stiffness: 300,
-        damping: 30,
-      });
-    }
-  }, [index, x, isDragging]);
-
-  // Thumbnail Auto-scroll to center active item
-  useEffect(() => {
-    if (thumbnailsRef.current) {
-      let scrollPosition = 0;
-      for (let i = 0; i < index; i++) {
-        scrollPosition += COLLAPSED_WIDTH_PX + GAP_PX;
-      }
-      scrollPosition += MARGIN_PX;
-
-      const containerWidth = thumbnailsRef.current.offsetWidth;
-      const centerOffset = containerWidth / 2 - FULL_WIDTH_PX / 2;
-      scrollPosition -= centerOffset;
-
-      thumbnailsRef.current.scrollTo({
-        left: scrollPosition,
-        behavior: 'smooth',
-      });
-    }
-  }, [index]);
 
   const getProjectImage = (p, idx) => {
     if (p.photos && p.photos.length > 0) return resolveAssetUrl(p.photos[0]);
@@ -125,23 +63,41 @@ export default function ProjectsShowcase({ isAdmin = false }) {
   }
 
   return (
-    <div className="w-full h-full flex flex-col justify-center max-w-6xl mx-auto">
-      {/* ─── Top Header / Controls (Theme-Adaptive) ─── */}
-      <div className="flex items-center justify-between gap-3 mb-3 px-1 flex-wrap">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase bg-sky-100 dark:bg-sky-500/10 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/25 shadow-xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-600 dark:bg-sky-400" />
-            Selected Work
+    <div className="w-full py-6 sm:py-10">
+      {/* ─── Editorial Section Header ─── */}
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-8 lg:mb-10">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-semibold tracking-wider uppercase bg-sky-100 dark:bg-cyan-500/10 text-sky-800 dark:text-cyan-300 border border-sky-300 dark:border-cyan-500/25 mb-3">
+            <span className="w-1.5 h-1.5 rotate-45 bg-sky-600 dark:bg-cyan-400" aria-hidden="true" />
+            <span>02 / Selected Work</span>
           </div>
-          <span className="text-xs font-mono tabular-nums text-slate-900 dark:text-slate-300 bg-slate-100 dark:bg-white/[0.05] border border-slate-300 dark:border-white/[0.1] px-2.5 py-0.5 rounded-full font-bold">
-            {activeIndexNumber} / {String(displayedProjects.length).padStart(2, '0')}
-          </span>
+          <div className="flex items-center gap-3 flex-wrap">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white font-['Outfit'] dark:drop-shadow-[0_2px_12px_rgba(5,8,17,0.9)]">
+              Featured Projects
+            </h2>
+            <span className="text-xs font-mono tabular-nums text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-white/[0.06] border border-slate-300 dark:border-white/[0.12] px-2.5 py-0.5 rounded-full font-bold">
+              {String(displayedProjects.length).padStart(2, '0')}
+            </span>
+          </div>
+        </div>
 
-          {isAdmin && (
-            showAddPrompt ? (
+        {/* Admin Actions */}
+        {isAdmin && (
+          <div className="flex items-center gap-2 flex-wrap">
+            {displayedProjects.length > 0 && displayedProjects[0].id === '1' && (
+              <button
+                type="button"
+                onClick={handlePushDefaults}
+                className="px-3 py-1.5 rounded-xl text-xs font-mono bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 transition-colors cursor-pointer font-semibold"
+              >
+                Push to Supabase DB
+              </button>
+            )}
+
+            {showAddPrompt ? (
               <form
                 onSubmit={handleScanAndCreateProject}
-                className="inline-flex items-center gap-1.5 p-1 px-2 rounded-2xl bg-white dark:bg-slate-900 border-2 border-sky-500 dark:border-cyan-400 shadow-xl backdrop-blur-md z-40 max-w-full flex-wrap animate-fadeIn"
+                className="inline-flex items-center gap-1.5 p-1 px-2 rounded-2xl bg-white dark:bg-slate-900 border-2 border-sky-500 dark:border-cyan-400 shadow-xl backdrop-blur-md z-40 max-w-full flex-wrap"
               >
                 <FolderGit2 size={14} className="text-sky-600 dark:text-cyan-400 shrink-0" />
                 <input
@@ -187,110 +143,44 @@ export default function ProjectsShowcase({ isAdmin = false }) {
                 </button>
               </form>
             ) : (
-              <div className="flex items-center gap-1.5 ml-1">
-                <button
-                  type="button"
-                  onClick={() => setShowAddPrompt(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-sky-100 dark:bg-cyan-500/20 text-sky-800 dark:text-cyan-300 border border-sky-300 dark:border-cyan-500/40 hover:bg-sky-200 dark:hover:bg-cyan-500/30 transition-colors cursor-pointer shadow-sm"
-                  title="Add new project from GitHub repository"
-                >
-                  <Plus size={13} /> Add Project
-                </button>
-
-                {activeProject && (
-                  <button
-                    type="button"
-                    onClick={(e) => handleDeleteProject(activeProject.id, e)}
-                    className="p-1 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-500/30 transition-colors cursor-pointer shadow-sm"
-                    title="Delete current project"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                )}
-              </div>
-            )
-          )}
-        </div>
-
-        {/* Always-accessible Project Prev/Next Controls (Non-colliding on Mobile & Desktop) */}
-        <div className="flex items-center gap-1.5 ml-auto shrink-0">
-          <button
-            type="button"
-            disabled={index === 0}
-            aria-label="Previous project"
-            onClick={() => setIndex((i) => Math.max(0, i - 1))}
-            className={`w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-sky-400 ${
-              index === 0
-                ? 'opacity-30 cursor-not-allowed bg-slate-200/70 dark:bg-white/[0.04] text-slate-400 dark:text-slate-600 border border-slate-300/60 dark:border-white/[0.06]'
-                : 'bg-white dark:bg-slate-900/90 text-slate-900 dark:text-white border border-slate-300 dark:border-white/20 hover:bg-sky-50 dark:hover:bg-sky-500/20 hover:text-sky-700 dark:hover:text-sky-300 hover:border-sky-400 shadow-sm active:scale-95 cursor-pointer'
-            }`}
-            title="Previous Project"
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <button
-            type="button"
-            disabled={index === displayedProjects.length - 1}
-            aria-label="Next project"
-            onClick={() => setIndex((i) => Math.min(displayedProjects.length - 1, i + 1))}
-            className={`w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-sky-400 ${
-              index === displayedProjects.length - 1
-                ? 'opacity-30 cursor-not-allowed bg-slate-200/70 dark:bg-white/[0.04] text-slate-400 dark:text-slate-600 border border-slate-300/60 dark:border-white/[0.06]'
-                : 'bg-white dark:bg-slate-900/90 text-slate-900 dark:text-white border border-slate-300 dark:border-white/20 hover:bg-sky-50 dark:hover:bg-sky-500/20 hover:text-sky-700 dark:hover:text-sky-300 hover:border-sky-400 shadow-sm active:scale-95 cursor-pointer'
-            }`}
-            title="Next Project"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
+              <button
+                type="button"
+                onClick={() => setShowAddPrompt(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-sky-100 dark:bg-cyan-500/20 text-sky-800 dark:text-cyan-300 border border-sky-300 dark:border-cyan-500/40 hover:bg-sky-200 dark:hover:bg-cyan-500/30 transition-colors cursor-pointer shadow-sm"
+                title="Add new project from GitHub repository"
+              >
+                <Plus size={13} /> Add Project
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* ─── Main Carousel Display ─── */}
-      <div
-        className="projects-carousel relative overflow-hidden touch-pan-y rounded-2xl lg:rounded-3xl border border-slate-300/80 dark:border-white/[0.1] bg-slate-950/90 shadow-[0_20px_50px_-10px_rgba(15,23,42,0.15)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.5)]"
-        ref={containerRef}
-        data-no-swipe="true"
-      >
-        <motion.div
-          className="flex cursor-grab active:cursor-grabbing items-start md:items-stretch"
-          drag="x"
-          dragElastic={0.2}
-          dragMomentum={false}
-          onDragStart={() => setIsDragging(true)}
-          onDragEnd={(e, info) => {
-            setIsDragging(false);
-            const containerWidth = containerRef.current?.offsetWidth || 1;
-            const offset = info.offset.x;
-            const velocity = info.velocity.x;
+      {/* ─── Alternating Vertical Case-Study Stack ─── */}
+      <div className="flex flex-col gap-7 lg:gap-10">
+        {displayedProjects.map((project, idx) => {
+          const isMirrored = idx % 2 === 1;
 
-            let newIndex = index;
-            if (Math.abs(velocity) > 500) {
-              newIndex = velocity > 0 ? index - 1 : index + 1;
-            } else if (Math.abs(offset) > containerWidth * 0.25) {
-              newIndex = offset > 0 ? index - 1 : index + 1;
-            }
-
-            newIndex = Math.max(0, Math.min(displayedProjects.length - 1, newIndex));
-            setIndex(newIndex);
-          }}
-          style={{ x }}
-        >
-          {displayedProjects.map((project, idx) => {
-            const isCurrent = idx === index;
-
-            return (
-              <div
-                key={project.id || idx}
-                className="shrink-0 w-full flex flex-col md:block md:h-[460px] lg:h-[490px] relative overflow-hidden group select-none"
-              >
-                <div className="relative w-full aspect-[16/10] md:aspect-auto md:absolute md:inset-0 md:h-full overflow-hidden bg-slate-950 shrink-0">
+          return (
+            <CryoSpotlightCard
+              as="article"
+              key={project.id || idx}
+              className="stellar-reveal rounded-2xl lg:rounded-3xl border border-slate-200/90 dark:border-white/[0.10] bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl shadow-[0_12px_36px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.42)] overflow-hidden group transition-colors duration-250 hover:border-sky-300/80 dark:hover:border-cyan-400/30"
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+                {/* Media Gallery Column — 100% Unobstructed */}
+                <div
+                  className={`lg:col-span-7 ${
+                    isMirrored ? 'lg:order-2' : 'lg:order-1'
+                  } relative w-full aspect-[16/10] lg:aspect-auto lg:min-h-[340px] bg-slate-950 overflow-hidden`}
+                >
                   <ProjectMediaSlider
                     photos={project.photos || []}
                     fallbackImage={getProjectImage(project, idx)}
                     title={project.title || 'Project Preview'}
                     tag={project.tag || project.category || ''}
                     skills={project.skills || []}
-                    isCurrentSlide={isCurrent}
+                    isCurrentSlide={true}
                     isAdmin={isAdmin}
                     projectId={project.id}
                     uploadingStatus={uploading[project.id]}
@@ -299,58 +189,50 @@ export default function ProjectsShowcase({ isAdmin = false }) {
                     onReorderPhotos={handleReorderPhotos}
                   />
 
-                  {/* Desktop contrast scrim — ensures legible copy over light project UIs */}
-                  <div className="hidden md:block absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/75 via-45% to-slate-950/15 pointer-events-none z-10" />
-                  <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/35 to-transparent pointer-events-none z-10" />
+                  {Boolean(uploading[project.id]) && (
+                    <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center gap-2.5 text-sky-300 text-xs font-mono z-40 backdrop-blur-md">
+                      <Sparkles size={24} className="animate-spin text-sky-400" />
+                      <span className="font-bold text-sm text-sky-200">
+                        {typeof uploading[project.id] === 'string' ? uploading[project.id] : 'Processing...'}
+                      </span>
+                      <span className="text-[11px] text-slate-400">Updating project details &amp; media</span>
+                    </div>
+                  )}
                 </div>
 
-                {/* Scanning / Uploading Status Overlay */}
-                {Boolean(uploading[project.id]) && (
-                  <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center gap-2.5 text-sky-300 text-xs font-mono z-40 backdrop-blur-md">
-                    <Sparkles size={24} className="animate-spin text-sky-400" />
-                    <span className="font-bold text-sm text-sky-200">
-                      {typeof uploading[project.id] === 'string' ? uploading[project.id] : 'Processing...'}
-                    </span>
-                    <span className="text-[11px] text-slate-400">Updating project details &amp; media</span>
-                  </div>
-                )}
-
-                <ProjectDetailsOverlay
-                  project={project}
-                  isAdmin={isAdmin}
-                  isCurrent={isCurrent}
-                  addingSkillId={addingSkillId}
-                  setAddingSkillId={setAddingSkillId}
-                  newSkillText={newSkillText}
-                  setNewSkillText={setNewSkillText}
-                  editingUrl={editingUrl}
-                  setEditingUrl={setEditingUrl}
-                  urlDraft={urlDraft}
-                  setUrlDraft={setUrlDraft}
-                  handleConfirmInferred={handleConfirmInferred}
-                  handleUpdateField={handleUpdateField}
-                  handleCycleStatus={handleCycleStatus}
-                  handleAddSkill={handleAddSkill}
-                  handleRemoveSkill={handleRemoveSkill}
-                  handleSaveUrl={handleSaveUrl}
-                />
+                {/* Editorial Details Column */}
+                <div
+                  className={`lg:col-span-5 ${
+                    isMirrored ? 'lg:order-1 lg:border-r' : 'lg:order-2 lg:border-l'
+                  } border-t lg:border-t-0 border-slate-200/80 dark:border-white/[0.08]`}
+                >
+                  <ProjectDetailsOverlay
+                    project={project}
+                    projectIndex={idx}
+                    isAdmin={isAdmin}
+                    isCurrent={true}
+                    addingSkillId={addingSkillId}
+                    setAddingSkillId={setAddingSkillId}
+                    newSkillText={newSkillText}
+                    setNewSkillText={setNewSkillText}
+                    editingUrl={editingUrl}
+                    setEditingUrl={setEditingUrl}
+                    urlDraft={urlDraft}
+                    setUrlDraft={setUrlDraft}
+                    handleConfirmInferred={handleConfirmInferred}
+                    handleUpdateField={handleUpdateField}
+                    handleCycleStatus={handleCycleStatus}
+                    handleAddSkill={handleAddSkill}
+                    handleRemoveSkill={handleRemoveSkill}
+                    handleSaveUrl={handleSaveUrl}
+                    onDeleteProject={handleDeleteProject}
+                  />
+                </div>
               </div>
-            );
-          })}
-        </motion.div>
+            </CryoSpotlightCard>
+          );
+        })}
       </div>
-
-      <ProjectThumbnailsBar
-        thumbnailsRef={thumbnailsRef}
-        displayedProjects={displayedProjects}
-        index={index}
-        setIndex={setIndex}
-        getProjectImage={getProjectImage}
-        isTouchDevice={isTouchDevice}
-        isAdmin={isAdmin}
-        projects={projects}
-        handlePushDefaults={handlePushDefaults}
-      />
     </div>
   );
 }

@@ -1,16 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Plus,
-  ChevronLeft,
-  ChevronRight,
-  Award,
-  MousePointerClick,
-} from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import { Plus, Award } from 'lucide-react';
 import { supabase, isSupabaseConfigured, uploadToSupabaseStorage } from '../supabase';
 import { resolveAssetUrl } from '../utils/imageUtils';
 import { isPdfFile, renderPdfFirstPageToImage, extractPdfCertificateMetadata } from '../utils/pdfUtils';
-import useInputDevice from '../utils/useInputDevice';
 import { CertificatesScaffold } from './common/LoadingScaffold';
 import { useReportMilestone } from '../context/DataLoaderContext';
 import { FALLBACK_CERTIFICATES } from './certificates/certificatesData';
@@ -18,9 +11,7 @@ import CertificateModal from './certificates/CertificateModal';
 import LandscapeCarouselCard from './certificates/LandscapeCarouselCard';
 
 export default function CertificatesCarousel({ isAdmin = false }) {
-  const { isTouch, isMobile } = useInputDevice();
   const reportMilestone = useReportMilestone();
-  const isTouchDevice = isTouch || isMobile;
 
   const [certificates, setCertificates] = useState(() => {
     try {
@@ -31,9 +22,7 @@ export default function CertificatesCarousel({ isAdmin = false }) {
     }
   });
   const [loading, setLoading] = useState(true);
-  const [activeIndex, setActiveIndex] = useState(0);
   const [uploading, setUploading] = useState({});
-  const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
 
   // Admin inline URL edit state
   const [editingUrlId, setEditingUrlId] = useState(null);
@@ -41,13 +30,6 @@ export default function CertificatesCarousel({ isAdmin = false }) {
 
   // Crystalline Document Inspector Modal state
   const [inspectingCert, setInspectingCert] = useState(null);
-
-  // Window resize handler
-  useEffect(() => {
-    const handleResize = () => setWindowWidth(window.innerWidth);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   // Fetch certificates from Supabase
   useEffect(() => {
@@ -75,10 +57,10 @@ export default function CertificatesCarousel({ isAdmin = false }) {
               .order('sort_order', { ascending: true });
 
             if (!error && data && data.length > 0) {
-              const list = data.map(d => ({
+              const list = data.map((d) => ({
                 ...d,
                 imageUrl: resolveAssetUrl(d.imageUrl),
-                pdfUrl: resolveAssetUrl(d.pdfUrl)
+                pdfUrl: resolveAssetUrl(d.pdfUrl),
               }));
               if (isMounted) {
                 setCertificates(list);
@@ -104,44 +86,10 @@ export default function CertificatesCarousel({ isAdmin = false }) {
     };
 
     fetchCertificates();
-    return () => { isMounted = false; };
-  }, []);
-
-  // Keep activeIndex in bounds when certificates list changes
-  useEffect(() => {
-    if (certificates.length > 0 && activeIndex >= certificates.length) {
-      setActiveIndex(0);
-    }
-  }, [certificates.length, activeIndex]);
-
-  // Circular Deck Step Navigation
-  const handlePrev = () => {
-    if (certificates.length === 0) return;
-    setActiveIndex((prev) => (prev - 1 + certificates.length) % certificates.length);
-  };
-
-  const handleNext = () => {
-    if (certificates.length === 0) return;
-    setActiveIndex((prev) => (prev + 1) % certificates.length);
-  };
-
-  // Click adjacent card or indicator dot to bring to front
-  const handleSelectCard = (clickedIdx) => {
-    if (certificates.length === 0) return;
-    setActiveIndex(clickedIdx);
-  };
-
-  // Swipe / Pan gesture on deck
-  const handlePanEnd = (e, info) => {
-    if (certificates.length <= 1) return;
-    const offset = info.offset.x;
-    const velocity = info.velocity.x;
-    if (offset > 45 || velocity > 250) {
-      handlePrev();
-    } else if (offset < -45 || velocity < -250) {
-      handleNext();
-    }
-  };
+    return () => {
+      isMounted = false;
+    };
+  }, [reportMilestone]);
 
   // ─── Admin Handlers ────────────────────────────────────────────────────────
   const handleOpenAdd = async () => {
@@ -163,13 +111,13 @@ export default function CertificatesCarousel({ isAdmin = false }) {
       }
     }
     const created = { id: newId, ...newCert };
-    setCertificates(prev => [...prev, created]);
+    setCertificates((prev) => [...prev, created]);
   };
 
   const handleUpdateField = async (id, field, value) => {
-    setCertificates(prev => prev.map(c =>
-      c.id === id ? { ...c, [field]: value } : c
-    ));
+    setCertificates((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, [field]: value } : c))
+    );
 
     if (isSupabaseConfigured && supabase) {
       try {
@@ -198,7 +146,7 @@ export default function CertificatesCarousel({ isAdmin = false }) {
       }
     }
 
-    setCertificates(prev => prev.filter(c => c.id !== id));
+    setCertificates((prev) => prev.filter((c) => c.id !== id));
   };
 
   // Upload either PDF document or Image File with Smart Metadata Scanning
@@ -206,47 +154,64 @@ export default function CertificatesCarousel({ isAdmin = false }) {
     if (!file) return;
     const isPdf = isPdfFile(file);
 
-    setUploading(prev => ({ 
-      ...prev, 
-      [certId]: isPdf ? 'Scanning PDF text...' : 'Uploading image...' 
+    setUploading((prev) => ({
+      ...prev,
+      [certId]: isPdf ? 'Scanning PDF text...' : 'Uploading image...',
     }));
 
     try {
-      // 1. Supabase Upload Pipeline
       if (isSupabaseConfigured && supabase) {
-        const currentCert = certificates.find(c => c.id === certId);
+        const currentCert = certificates.find((c) => c.id === certId);
         if (isPdf) {
           const metadata = await extractPdfCertificateMetadata(file);
-          setUploading(prev => ({ ...prev, [certId]: 'Rendering preview...' }));
+          setUploading((prev) => ({ ...prev, [certId]: 'Rendering preview...' }));
           const { blob: imageBlob } = await renderPdfFirstPageToImage(file, 2.0);
 
-          setUploading(prev => ({ ...prev, [certId]: 'Saving to Supabase...' }));
-          const { publicUrl: imgUrl } = await uploadToSupabaseStorage(`certificates/${certId}`, imageBlob, `thumb-${Date.now()}.webp`);
-          const { publicUrl: pdfUrl } = await uploadToSupabaseStorage(`certificates/${certId}`, file);
+          setUploading((prev) => ({ ...prev, [certId]: 'Saving to Supabase...' }));
+          const { publicUrl: imgUrl } = await uploadToSupabaseStorage(
+            `certificates/${certId}`,
+            imageBlob,
+            `thumb-${Date.now()}.webp`
+          );
+          const { publicUrl: pdfUrl } = await uploadToSupabaseStorage(
+            `certificates/${certId}`,
+            file
+          );
 
           const updatePayload = {
             title: metadata.title || currentCert?.title || 'Verified Credential',
             issuer: metadata.issuer || currentCert?.issuer || 'Official Accreditation',
             date: metadata.date || currentCert?.date || '',
             imageUrl: imgUrl,
-            pdfUrl: pdfUrl,
-            ...(currentCert && !currentCert.verifyUrl ? { verifyUrl: pdfUrl } : {})
+            pdfUrl,
+            ...(currentCert && !currentCert.verifyUrl ? { verifyUrl: pdfUrl } : {}),
           };
 
-          const { error: updateErr } = await supabase.from('certificates').update(updatePayload).eq('id', certId);
+          const { error: updateErr } = await supabase
+            .from('certificates')
+            .update(updatePayload)
+            .eq('id', certId);
           if (updateErr) {
             await supabase.from('certificates').upsert({ id: certId, ...updatePayload });
           }
-          setCertificates(prev => {
-            const next = prev.map(c => c.id === certId ? { ...c, ...updatePayload } : c);
-            try { localStorage.setItem('portfolio_certificates', JSON.stringify(next)); } catch (_) {}
+          setCertificates((prev) => {
+            const next = prev.map((c) => (c.id === certId ? { ...c, ...updatePayload } : c));
+            try {
+              localStorage.setItem('portfolio_certificates', JSON.stringify(next));
+            } catch (_) {}
             return next;
           });
           return;
         } else {
-          setUploading(prev => ({ ...prev, [certId]: 'Saving image to Supabase...' }));
-          const { publicUrl: imgUrl } = await uploadToSupabaseStorage(`certificates/${certId}`, file);
-          const { error: updateErr } = await supabase.from('certificates').update({ imageUrl: imgUrl }).eq('id', certId);
+          setUploading((prev) => ({ ...prev, [certId]: 'Saving image to Supabase...' }));
+          const { publicUrl: imgUrl } = await uploadToSupabaseStorage(
+            `certificates/${certId}`,
+            file
+          );
+          const { error: updateErr } = await supabase
+            .from('certificates')
+            .update({ imageUrl: imgUrl })
+            .eq('id', certId);
           if (updateErr) {
             await supabase.from('certificates').upsert({
               id: certId,
@@ -256,9 +221,11 @@ export default function CertificatesCarousel({ isAdmin = false }) {
               imageUrl: imgUrl,
             });
           }
-          setCertificates(prev => {
-            const next = prev.map(c => c.id === certId ? { ...c, imageUrl: imgUrl } : c);
-            try { localStorage.setItem('portfolio_certificates', JSON.stringify(next)); } catch (_) {}
+          setCertificates((prev) => {
+            const next = prev.map((c) => (c.id === certId ? { ...c, imageUrl: imgUrl } : c));
+            try {
+              localStorage.setItem('portfolio_certificates', JSON.stringify(next));
+            } catch (_) {}
             return next;
           });
           return;
@@ -270,7 +237,7 @@ export default function CertificatesCarousel({ isAdmin = false }) {
       console.error('Error uploading document/image:', err);
       alert('Upload failed: ' + (err.message || 'Check storage connection.'));
     } finally {
-      setUploading(prev => ({ ...prev, [certId]: false }));
+      setUploading((prev) => ({ ...prev, [certId]: false }));
     }
   };
 
@@ -279,14 +246,17 @@ export default function CertificatesCarousel({ isAdmin = false }) {
     if (!window.confirm('Remove document / image for this certificate?')) return;
     try {
       if (isSupabaseConfigured && supabase) {
-        await supabase.from('certificates').update({
-          imageUrl: '',
-          pdfUrl: ''
-        }).eq('id', certId);
+        await supabase
+          .from('certificates')
+          .update({
+            imageUrl: '',
+            pdfUrl: '',
+          })
+          .eq('id', certId);
       }
-      setCertificates(prev => prev.map(c =>
-        c.id === certId ? { ...c, imageUrl: '', pdfUrl: '' } : c
-      ));
+      setCertificates((prev) =>
+        prev.map((c) => (c.id === certId ? { ...c, imageUrl: '', pdfUrl: '' } : c))
+      );
     } catch (err) {
       console.error('Error removing certificate document:', err);
     }
@@ -317,154 +287,72 @@ export default function CertificatesCarousel({ isAdmin = false }) {
   }
 
   return (
-    <div className="w-full flex flex-col justify-center select-none py-3 sm:py-5">
-      {/* ─── Clean Header Bar (Theme-Adaptive) ─── */}
-      <div className="flex items-center justify-between gap-3 mb-4 px-1 flex-wrap">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase bg-sky-100 dark:bg-sky-500/10 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/25 shadow-xs">
-            <span className="w-1.5 h-1.5 rotate-45 bg-sky-600 dark:bg-sky-400" />
-            <Award size={13} className="text-sky-700 dark:text-sky-400" />
-            <span>Verified Credentials</span>
+    <div className="w-full py-6 sm:py-10">
+      {/* ─── Editorial Section Header ─── */}
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-8 lg:mb-10">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-semibold tracking-wider uppercase bg-sky-100 dark:bg-cyan-500/10 text-sky-800 dark:text-cyan-300 border border-sky-300 dark:border-cyan-500/25 mb-3">
+            <span className="w-1.5 h-1.5 rotate-45 bg-sky-600 dark:bg-cyan-400" aria-hidden="true" />
+            <Award size={12} className="text-sky-700 dark:text-cyan-400" aria-hidden="true" />
+            <span>03 / Credentials</span>
           </div>
-          <span className="text-xs font-mono tabular-nums text-slate-900 dark:text-slate-300 bg-slate-100 dark:bg-white/[0.05] border border-slate-300 dark:border-white/[0.1] px-2.5 py-0.5 rounded-full font-bold">
-            {String(activeIndex + 1).padStart(2, '0')} / {String(certificates.length).padStart(2, '0')}
-          </span>
+          <div className="flex items-center gap-3 flex-wrap">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white font-['Outfit'] dark:drop-shadow-[0_2px_12px_rgba(5,8,17,0.9)]">
+              Verified Certifications
+            </h2>
+            <span className="text-xs font-mono tabular-nums text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-white/[0.06] border border-slate-300 dark:border-white/[0.12] px-2.5 py-0.5 rounded-full font-bold">
+              {String(certificates.length).padStart(2, '0')}
+            </span>
+          </div>
+        </div>
 
-          {isAdmin && (
+        {/* Admin Actions */}
+        {isAdmin && (
+          <div className="flex items-center gap-2 flex-wrap">
+            {certificates.length > 0 && certificates[0].id === '1' && (
+              <button
+                type="button"
+                onClick={handlePushDefaults}
+                className="px-3 py-1.5 rounded-xl text-xs font-mono bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 transition-colors cursor-pointer font-semibold"
+              >
+                Push to Supabase DB
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/40 hover:bg-sky-200 dark:hover:bg-sky-500/30 transition-colors cursor-pointer shadow-sm ml-1"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/40 hover:bg-sky-200 dark:hover:bg-sky-500/30 transition-colors cursor-pointer shadow-sm"
               title="Add new certificate"
             >
               <Plus size={13} /> Add Credential
             </button>
-          )}
-        </div>
-      </div>
-
-      {/* ─── STACKED / LAYERED CREDENTIAL DECK STAGE ─── */}
-      <div 
-        className="certificates-carousel w-full relative h-[350px] sm:h-[390px] md:h-[420px] lg:h-[440px] flex items-center justify-center overflow-visible"
-        data-no-swipe="true"
-      >
-        {/* Floating Left Stage Arrow Button (Theme-Adaptive) */}
-        <button
-          type="button"
-          aria-label="Previous certificate"
-          onClick={handlePrev}
-          className="absolute left-1 sm:left-3 md:left-6 z-40 w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center bg-white dark:bg-slate-950/85 border-2 border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-200 hover:text-sky-700 dark:hover:text-sky-300 hover:border-sky-400 dark:hover:border-sky-400/50 hover:bg-sky-50 dark:hover:bg-sky-500/20 backdrop-blur-md transition-colors shadow-xl active:scale-95 cursor-pointer"
-          title="Previous Certificate"
-        >
-          <ChevronLeft size={22} />
-        </button>
-
-        {/* Stacked / Layered Deck Container */}
-        <motion.div
-          className="certificates-carousel-stage relative w-[310px] sm:w-[450px] md:w-[510px] lg:w-[550px] h-[270px] sm:h-[310px] md:h-[335px] lg:h-[350px] cursor-grab active:cursor-grabbing"
-          data-no-swipe="true"
-          onPanEnd={handlePanEnd}
-        >
-          {certificates.map((cert, idx) => (
-            <LandscapeCarouselCard
-              key={cert.id || idx}
-              cert={cert}
-              idx={idx}
-              total={certificates.length}
-              activeIndex={activeIndex}
-              windowWidth={windowWidth}
-              isActive={idx === activeIndex}
-              isAdmin={isAdmin}
-              editingUrlId={editingUrlId}
-              urlDraft={urlDraft}
-              uploading={uploading}
-              setEditingUrlId={setEditingUrlId}
-              setUrlDraft={setUrlDraft}
-              handleUpdateField={handleUpdateField}
-              handleSaveUrl={handleSaveUrl}
-              handleDeleteCert={handleDeleteCert}
-              handleUploadDocument={handleUploadDocument}
-              handleRemoveDocument={handleRemoveDocument}
-              onClickCard={handleSelectCard}
-              onInspect={setInspectingCert}
-            />
-          ))}
-        </motion.div>
-
-        {/* Floating Right Stage Arrow Button (Theme-Adaptive) */}
-        <button
-          type="button"
-          aria-label="Next certificate"
-          onClick={handleNext}
-          className="absolute right-1 sm:right-3 md:right-6 z-40 w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center bg-white dark:bg-slate-950/85 border-2 border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-200 hover:text-sky-700 dark:hover:text-sky-300 hover:border-sky-400 dark:hover:border-sky-400/50 hover:bg-sky-50 dark:hover:bg-sky-500/20 backdrop-blur-md transition-colors shadow-xl active:scale-95 cursor-pointer"
-          title="Next Certificate"
-        >
-          <ChevronRight size={22} />
-        </button>
-      </div>
-
-      {/* ─── Interactive Bottom Indicator Strip (Theme-Adaptive) ─── */}
-      <div className="flex items-center justify-center gap-1.5 mt-3 sm:mt-4">
-        {certificates.map((_, i) => {
-          const isCurrent = i === activeIndex;
-          return (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Jump to certificate ${i + 1}`}
-              onClick={() => handleSelectCard(i)}
-              className={`h-2 rounded-full transition-colors duration-300 cursor-pointer ${
-                isCurrent 
-                  ? 'w-7 bg-sky-600 dark:bg-sky-400' 
-                  : 'w-2 bg-slate-300 dark:bg-white/20 hover:bg-slate-400 dark:hover:bg-white/40'
-              }`}
-              title={`Jump to certificate ${i + 1}`}
-            />
-          );
-        })}
-      </div>
-
-      {/* ─── Navigation Legend Bar (Theme-Adaptive) ─── */}
-      <div className="flex items-center justify-center gap-3 sm:gap-4 mt-3 text-[11px] font-mono text-slate-700 dark:text-slate-400/90 text-center flex-wrap px-2 font-medium">
-        {isTouchDevice ? (
-          <>
-            <span className="inline-flex items-center gap-1">
-              <span>Swipe deck to browse</span>
-            </span>
-            <span className="text-slate-400 dark:text-slate-600">•</span>
-            <span className="inline-flex items-center gap-1">
-              <span>Tap layered card to bring to front</span>
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/[0.08] border border-slate-300 dark:border-white/10 text-[10px] text-slate-900 dark:text-slate-300 font-bold">◄</kbd>
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/[0.08] border border-slate-300 dark:border-white/10 text-[10px] text-slate-900 dark:text-slate-300 font-bold">►</kbd>
-              <span>Swipe or arrows to cycle deck</span>
-            </span>
-            <span className="text-slate-400 dark:text-slate-600 hidden sm:inline">•</span>
-            <span className="inline-flex items-center gap-1">
-              <MousePointerClick size={12} className="text-sky-700 dark:text-sky-400" />
-              <span>Click layered card to bring to front</span>
-            </span>
-          </>
+          </div>
         )}
       </div>
 
-      {/* Admin Template Helper */}
-      {isAdmin && certificates.length > 0 && certificates[0].id === '1' && (
-        <div className="pt-2 flex items-center justify-between text-[11px] font-mono text-slate-600 dark:text-slate-400 px-2">
-          <span className="text-amber-700 dark:text-amber-400/80 font-bold">Using fallback certificate templates</span>
-          <button
-            type="button"
-            onClick={handlePushDefaults}
-            className="text-sky-700 dark:text-cyan-300 hover:underline cursor-pointer font-bold"
-          >
-            Push to Supabase DB
-          </button>
-        </div>
-      )}
+      {/* ─── Responsive 3-Column Credentials Grid ─── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+        {certificates.map((cert, idx) => (
+          <LandscapeCarouselCard
+            key={cert.id || idx}
+            cert={cert}
+            isActive={true}
+            isAdmin={isAdmin}
+            editingUrlId={editingUrlId}
+            urlDraft={urlDraft}
+            uploading={uploading}
+            setEditingUrlId={setEditingUrlId}
+            setUrlDraft={setUrlDraft}
+            handleUpdateField={handleUpdateField}
+            handleSaveUrl={handleSaveUrl}
+            handleDeleteCert={handleDeleteCert}
+            handleUploadDocument={handleUploadDocument}
+            handleRemoveDocument={handleRemoveDocument}
+            onInspect={setInspectingCert}
+          />
+        ))}
+      </div>
 
       {/* ─── Crystalline High-Fidelity Certificate Inspector Modal ─── */}
       <AnimatePresence>

@@ -1,36 +1,39 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Camera, Layers } from 'lucide-react';
 import ImageWithPlaceholder from '../ImageWithPlaceholder';
 import CosmicAvatarGraphic from './CosmicAvatarGraphic';
+import { AvatarFrameDecor, AvatarFrameOverlay } from './AvatarFrameDecor';
 
-function getAvatarContainerMotionProps(frameAnimation) {
+function getAvatarContainerMotionProps(frameAnimation, prefersReducedMotion) {
+  if (prefersReducedMotion || frameAnimation === 'static') {
+    return {
+      animate: { y: 0 },
+      transition: { duration: 0.25 },
+    };
+  }
+
   switch (frameAnimation) {
     case 'pulse':
       return {
-        animate: { y: [-6, 6, -6], scale: [1, 1.025, 1] },
-        transition: { duration: 4, repeat: Infinity, ease: 'easeInOut' },
+        animate: { y: [-4, 4, -4] },
+        transition: { duration: 4.5, repeat: Infinity, ease: 'easeInOut' },
       };
     case 'quantum':
       return {
-        animate: { y: [-10, 8, -10] },
+        animate: { y: [-6, 5, -6] },
         transition: { duration: 6, repeat: Infinity, ease: 'easeInOut' },
       };
     case 'hologram':
       return {
-        animate: { y: [-4, 6, -4] },
-        transition: { duration: 3.5, repeat: Infinity, ease: 'easeInOut' },
-      };
-    case 'static':
-      return {
-        animate: { y: 0 },
-        transition: { duration: 0.3 },
+        animate: { y: [-3, 4, -3] },
+        transition: { duration: 4.2, repeat: Infinity, ease: 'easeInOut' },
       };
     case 'orbit':
     default:
       return {
-        animate: { y: [-8, 7, -8] },
-        transition: { duration: 5, repeat: Infinity, ease: 'easeInOut' },
+        animate: { y: [-5, 5, -5] },
+        transition: { duration: 5.5, repeat: Infinity, ease: 'easeInOut' },
       };
   }
 }
@@ -43,12 +46,17 @@ export default function HeroAvatarFrame({
   onAvatarClick,
   onOpenCropperWithExisting,
 }) {
-  const containerMotionProps = getAvatarContainerMotionProps(frameAnimation);
+  const prefersReducedMotion = useReducedMotion();
+  const containerMotionProps = getAvatarContainerMotionProps(
+    frameAnimation,
+    prefersReducedMotion
+  );
+
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.88 }}
+      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: prefersReducedMotion ? 0.2 : 0.75, ease: [0.16, 1, 0.3, 1] }}
       className="home-hero-image-col"
     >
       {/* Ambient Cosmic Backlight */}
@@ -61,24 +69,8 @@ export default function HeroAvatarFrame({
         onClick={onAvatarClick}
         title={isAdmin ? 'Click to choose photo from device and crop' : undefined}
       >
-        {/* Animation Rings */}
-        {frameAnimation === 'orbit' && (
-          <>
-            <div className="home-hero-orbit-ring" />
-            <div className="cryo-vision-crystal crystal-top" />
-            <div className="cryo-vision-crystal crystal-right" />
-            <div className="cryo-vision-crystal crystal-bottom" />
-            <div className="cryo-vision-crystal crystal-left" />
-          </>
-        )}
-        {frameAnimation === 'quantum' && (
-          <>
-            <div className="home-hero-quantum-ring-1" />
-            <div className="home-hero-quantum-ring-2" />
-          </>
-        )}
-        {frameAnimation === 'pulse' && <div className="home-hero-pulse-halo" />}
-        {frameAnimation === 'hologram' && <div className="home-hero-hologram-sheen" />}
+        {/* Redesigned Outer Frame Animation Layers */}
+        <AvatarFrameDecor frameAnimation={frameAnimation} />
 
         {/* Inner Masked Avatar Container */}
         <div className="home-hero-avatar-inner">
@@ -96,6 +88,9 @@ export default function HeroAvatarFrame({
           ) : (
             <CosmicAvatarGraphic />
           )}
+
+          {/* Inner Clipped Lens Overlay (Prism Sweep / Specular Edge) */}
+          <AvatarFrameOverlay frameAnimation={frameAnimation} />
 
           {/* Admin Hover Overlay with Camera Icon */}
           {isAdmin && (

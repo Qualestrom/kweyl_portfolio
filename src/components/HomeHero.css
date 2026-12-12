@@ -270,45 +270,6 @@
   color: #0284C7;
 }
 
-/* Genshin Cryo Vision Crystals (Cardinal Orbit Accents) */
-.cryo-vision-crystal {
-  position: absolute;
-  width: 11px;
-  height: 11px;
-  background: var(--cryo-accent);
-  border: 1.5px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 0 12px var(--cryo-accent), 0 0 24px rgba(224, 242, 254, 0.85);
-  transform: translate(-50%, -50%) rotate(45deg);
-  pointer-events: none;
-  z-index: 4;
-  animation: cryoDiamondPulse 4s infinite ease-in-out;
-  will-change: transform, filter;
-}
-
-.cryo-vision-crystal.crystal-top {
-  top: -20px;
-  left: 50%;
-  animation-delay: 0s;
-}
-
-.cryo-vision-crystal.crystal-right {
-  top: 50%;
-  left: calc(100% + 20px);
-  animation-delay: 1s;
-}
-
-.cryo-vision-crystal.crystal-bottom {
-  top: calc(100% + 20px);
-  left: 50%;
-  animation-delay: 2s;
-}
-
-.cryo-vision-crystal.crystal-left {
-  top: 50%;
-  left: -20px;
-  animation-delay: 3s;
-}
-
 .home-hero-admin-btn-inline {
   background: var(--cryo-glass-bg);
   border: 1px solid var(--cryo-glass-border);
@@ -424,103 +385,6 @@
   z-index: 1;
 }
 
-.frame-glow-pulse {
-  animation: haloPulse 4s infinite ease-in-out;
-}
-
-@keyframes haloPulse {
-  0%, 100% { transform: scale(0.9); opacity: 0.5; }
-  50% { transform: scale(1.25); opacity: 0.9; }
-}
-
-/* Orbit Ring */
-.home-hero-orbit-ring {
-  position: absolute;
-  width: calc(100% + 40px);
-  height: calc(100% + 40px);
-  border-radius: 50%;
-  border: 1.5px dashed var(--cryo-accent);
-  opacity: 0.45;
-  pointer-events: none;
-  animation: orbitRotate 28s linear infinite;
-}
-
-@keyframes orbitRotate {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* Quantum Rings */
-.home-hero-quantum-ring-1 {
-  position: absolute;
-  width: calc(100% + 36px);
-  height: calc(100% + 36px);
-  border-radius: 50%;
-  border: 1.5px solid transparent;
-  border-top-color: var(--cryo-accent);
-  border-bottom-color: var(--cryo-accent);
-  pointer-events: none;
-  animation: orbitRotate 16s linear infinite;
-}
-
-.home-hero-quantum-ring-2 {
-  position: absolute;
-  width: calc(100% + 54px);
-  height: calc(100% + 54px);
-  border-radius: 50%;
-  border: 1px dashed var(--cryo-accent);
-  opacity: 0.4;
-  pointer-events: none;
-  animation: orbitRotateRev 22s linear infinite;
-}
-
-@keyframes orbitRotateRev {
-  from { transform: rotate(360deg); }
-  to { transform: rotate(0deg); }
-}
-
-/* Pulse Halo */
-.home-hero-pulse-halo {
-  position: absolute;
-  inset: -14px;
-  border-radius: 50%;
-  border: 2px solid var(--cryo-accent);
-  opacity: 0.35;
-  pointer-events: none;
-  animation: haloPulse 3s infinite ease-in-out;
-}
-
-/* Hologram Sheen */
-.home-hero-hologram-sheen {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 3;
-}
-
-.home-hero-hologram-sheen::after {
-  content: '';
-  position: absolute;
-  top: -100%;
-  left: -100%;
-  width: 300%;
-  height: 300%;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0) 30%,
-    rgba(102, 215, 238, 0.25) 50%,
-    rgba(255, 255, 255, 0) 70%
-  );
-  animation: hologramScan 6s infinite ease-in-out;
-}
-
-@keyframes hologramScan {
-  0% { transform: translateY(-100%) rotate(25deg); }
-  40%, 100% { transform: translateY(100%) rotate(25deg); }
-}
-
 /* Frosted glass mask container */
 .home-hero-avatar-glass {
   width: clamp(260px, 26vw, 380px);
@@ -530,7 +394,7 @@
   border: 1px solid var(--cryo-glass-border);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 0 35px var(--cryo-accent-glow), inset 0 0 30px rgba(255, 255, 255, 0.02);
+  box-shadow: 0 0 32px var(--cryo-accent-glow), inset 0 0 28px rgba(255, 255, 255, 0.03);
   padding: 12px;
   display: flex;
   align-items: center;
@@ -538,6 +402,12 @@
   position: relative;
   z-index: 2;
   transition: box-shadow 0.4s ease, border-color 0.4s ease, transform 0.3s ease;
+}
+
+[data-theme='light'] .home-hero-avatar-glass {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(2, 132, 199, 0.22);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.1), 0 0 24px rgba(14, 165, 233, 0.12);
 }
 
 .home-hero-avatar-glass:hover {
@@ -1157,16 +1027,6 @@
   .home-hero-glow-sphere {
     width: 140px;
     height: 140px;
-  }
-
-  .home-hero-orbit-ring {
-    width: calc(100% + 22px);
-    height: calc(100% + 22px);
-  }
-
-  .home-hero-quantum-ring-1 {
-    width: calc(100% + 18px);
-    height: calc(100% + 18px);
   }
 
   /* Greeting size increased for legibility */

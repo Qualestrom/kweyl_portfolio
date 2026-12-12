@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import {
@@ -10,9 +10,11 @@ import {
   Images,
   Check,
   GripHorizontal,
+  Maximize2,
 } from 'lucide-react';
 import { resolveAssetUrl } from '../../utils/imageUtils';
 import ImageWithPlaceholder from '../ImageWithPlaceholder';
+import ProjectLightbox from './ProjectLightbox';
 
 // Multi-Image Gallery & Slideshow Component with Smooth Crossfade Transitions
 export default function ProjectMediaSlider({
@@ -32,6 +34,10 @@ export default function ProjectMediaSlider({
   const [photoIndex, setPhotoIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  const tiltStageRef = useRef(null);
+  const glareRef = useRef(null);
 
   // If photos array changes or gets smaller, clamp index safely
   useEffect(() => {
@@ -52,16 +58,16 @@ export default function ProjectMediaSlider({
     });
   }, [isCurrentSlide, photos]);
 
-  // Automatic slideshow transition when there are multiple photos (every 4.5s, pauses on hover)
+  // Automatic slideshow transition when there are multiple photos (every 4.5s, pauses on hover or lightbox open)
   useEffect(() => {
-    if (!isCurrentSlide || photos.length <= 1 || isHovered || isReordering) return;
+    if (!isCurrentSlide || photos.length <= 1 || isHovered || isReordering || lightboxOpen) return;
 
     const interval = setInterval(() => {
       setPhotoIndex((prev) => (prev + 1) % photos.length);
     }, 4500);
 
     return () => clearInterval(interval);
-  }, [isCurrentSlide, photos.length, isHovered, isReordering]);
+  }, [isCurrentSlide, photos.length, isHovered, isReordering, lightboxOpen]);
 
   const handleDragEnd = (result) => {
     if (!result.destination) return;
@@ -94,12 +100,68 @@ export default function ProjectMediaSlider({
     }
   };
 
+  const handleStagePointerMove = (e) => {
+    if (e.pointerType !== 'mouse' || isReordering || !tiltStageRef.current) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+    const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+    const rotY = nx * 4.4;
+    const rotX = -ny * 4.4;
+
+    tiltStageRef.current.style.transform = `perspective(1000px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale3d(1.015, 1.015, 1)`;
+    if (glareRef.current) {
+      glareRef.current.style.opacity = '1';
+      glareRef.current.style.background = `radial-gradient(360px circle at ${(nx + 0.5) * 100}% ${(ny + 0.5) * 100}%, rgba(255, 255, 255, 0.16), transparent 60%)`;
+    }
+  };
+
+  const handleStagePointerLeave = () => {
+    setIsHovered(false);
+    if (tiltStageRef.current) {
+      tiltStageRef.current.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+    }
+    if (glareRef.current) {
+      glareRef.current.style.opacity = '0';
+    }
+  };
+
   return (
+    <>
     <div
-      className="absolute inset-0 w-full h-full overflow-hidden"
+      className={`absolute inset-0 w-full h-full overflow-hidden group/media ${
+        currentImageUrl && !isReordering ? 'cursor-zoom-in' : ''
+      }`}
       onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseLeave={handleStagePointerLeave}
+      onPointerMove={handleStagePointerMove}
+      onClick={() => {
+        if (!isReordering && currentImageUrl) {
+          setLightboxOpen(true);
+        }
+      }}
     >
+      {/* 3D Micro-Tilt Wrapper + Specular Glare */}
+      <div
+        ref={tiltStageRef}
+        className="w-full h-full relative"
+        style={{
+          transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transformStyle: 'preserve-3d',
+        }}
+      >
+        <div
+          ref={glareRef}
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none z-20 transition-opacity duration-200 opacity-0"
+        />
       {/* Background Image with Smooth Crossfade (mode="sync" to overlap incoming/outgoing images) */}
       <AnimatePresence mode="sync">
         {currentImageUrl ? (
@@ -175,6 +237,24 @@ export default function ProjectMediaSlider({
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
+
+      {/* Expand / Fullscreen Screenshot Lightbox Button */}
+      {currentImageUrl && !isReordering && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxOpen(true);
+          }}
+          aria-label={`Inspect ${title} screenshots fullscreen`}
+          title="Inspect Fullscreen"
+          className="absolute bottom-3 right-3 z-30 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-950/85 hover:bg-slate-900 text-slate-100 border border-white/20 text-[11px] font-mono font-semibold backdrop-blur-md shadow-lg transition-opacity duration-200 opacity-90 sm:opacity-0 sm:group-hover/media:opacity-100 focus-visible:opacity-100 cursor-pointer"
+        >
+          <Maximize2 size={12} className="text-sky-400" aria-hidden="true" />
+          <span>Expand</span>
+        </button>
+      )}
 
       {/* Multiple Photos Controls (Top-Right Compact Bar — Non-Colliding on Mobile & Desktop) */}
       {totalPhotos > 1 && (
@@ -335,5 +415,20 @@ export default function ProjectMediaSlider({
         </div>
       )}
     </div>
+
+    <AnimatePresence>
+      {lightboxOpen && (
+        <ProjectLightbox
+          isOpen={lightboxOpen}
+          photos={photos}
+          fallbackImage={fallbackImage}
+          activeIndex={photoIndex}
+          title={title}
+          onChangeIndex={setPhotoIndex}
+          onClose={() => setLightboxOpen(false)}
+        />
+      )}
+    </AnimatePresence>
+    </>
   );
 }

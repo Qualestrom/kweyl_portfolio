@@ -8,11 +8,11 @@ import {
 
 export function renderParticles({
   ctx,
-  w,
+  h,
   frame,
   particles,
   palette,
-  currentParallaxX,
+  currentParallaxY,
   activeMoonInfo,
   prefersReducedMotion,
   isWarping,
@@ -23,12 +23,13 @@ export function renderParticles({
   isMovingFast,
   stretchFactor,
 }) {
-  const wrapSpan = w + 240;
+  const wrapSpanY = h + 240;
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i];
     const depth = p.depth || (p.isStar ? 0.85 : 0.35);
-    const drawX = (((p.x + currentParallaxX * depth + 120) % wrapSpan) + wrapSpan) % wrapSpan - 120;
-    const drawY = p.y;
+    const drawX = p.x;
+    const drawY =
+      ((((p.y - currentParallaxY * depth + 120) % wrapSpanY) + wrapSpanY) % wrapSpanY) - 120;
 
     if (
       activeMoonInfo &&
@@ -89,9 +90,10 @@ export function renderParticles({
     }
 
     ctx.globalAlpha = Math.max(0.02, Math.min(1, opacity * warpDim * loaderDim));
-    const accessWarp = isAccessing && accessProgress < 0.65
-      ? 1.0 + Math.sin((accessProgress / 0.65) * Math.PI) * 2.2
-      : 1;
+    const accessWarp =
+      isAccessing && accessProgress < 0.65
+        ? 1.0 + Math.sin((accessProgress / 0.65) * Math.PI) * 2.2
+        : 1;
     const particleStretch = (p.tier === 2 && isMovingFast ? stretchFactor : 1) * accessWarp;
 
     if (p.isStar) {
@@ -110,7 +112,15 @@ export function renderParticles({
       ctx.fillStyle = p.color;
       ctx.beginPath();
       if (p.tier === 2 && isMovingFast) {
-        ctx.ellipse(drawX, drawY, p.size * particleStretch, p.size / Math.sqrt(particleStretch), 0, 0, Math.PI * 2);
+        ctx.ellipse(
+          drawX,
+          drawY,
+          p.size / Math.sqrt(particleStretch),
+          p.size * particleStretch,
+          0,
+          0,
+          Math.PI * 2
+        );
       } else {
         ctx.arc(drawX, drawY, p.size, 0, Math.PI * 2);
       }
@@ -138,16 +148,22 @@ export function renderMeteors({ ctx, meteors, palette }) {
     const tailY = m.y - (m.vy / speedMag) * m.length;
 
     ctx.save();
-    ctx.shadowColor = `rgba(${palette.glowRgb}, 0.8)`;
-    ctx.shadowBlur = 6;
     const meteorGrad = ctx.createLinearGradient(tailX, tailY, m.x, m.y);
     meteorGrad.addColorStop(0, `rgba(${palette.glowRgb}, 0)`);
     meteorGrad.addColorStop(0.65, `rgba(${palette.glowRgb}, ${(alpha * 0.75).toFixed(3)})`);
     meteorGrad.addColorStop(1, palette.glowCore);
 
+    // Dual-pass stroke replaces expensive shadowBlur
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = `rgba(${palette.glowRgb}, ${(alpha * 0.22).toFixed(3)})`;
+    ctx.lineWidth = m.size * 3.0;
+    ctx.beginPath();
+    ctx.moveTo(tailX, tailY);
+    ctx.lineTo(m.x, m.y);
+    ctx.stroke();
+
     ctx.strokeStyle = meteorGrad;
     ctx.lineWidth = m.size;
-    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(tailX, tailY);
     ctx.lineTo(m.x, m.y);
@@ -161,8 +177,17 @@ export function renderMeteors({ ctx, meteors, palette }) {
   }
 }
 
-export function renderConstellations({ ctx, w, frame, constellations, currentParallaxX, mouseX, mouseY, palette }) {
-  const midShift = currentParallaxX * 0.45;
+export function renderConstellations({
+  ctx,
+  h,
+  frame,
+  constellations,
+  currentParallaxY,
+  mouseX,
+  mouseY,
+  palette,
+}) {
+  const midShiftY = currentParallaxY * 0.35;
 
   for (let ci = constellations.length - 1; ci >= 0; ci--) {
     const c = constellations[ci];
@@ -171,8 +196,8 @@ export function renderConstellations({ ctx, w, frame, constellations, currentPar
       mouseX >= 0 &&
       mouseY >= 0 &&
       c.nodes.some((n) => {
-        const nx = (((n.x + midShift) % w) + w) % w;
-        return Math.hypot(nx - mouseX, n.y - mouseY) < 140;
+        const ny = (((n.y - midShiftY) % h) + h) % h;
+        return Math.hypot(n.x - mouseX, ny - mouseY) < 140;
       });
 
     if (c.phase === 'drawing') {
@@ -214,25 +239,29 @@ export function renderConstellations({ ctx, w, frame, constellations, currentPar
       const sb = c.nodes[edge.to];
       if (!sa || !sb) continue;
 
-      const ax = (((sa.x + midShift) % w) + w) % w;
-      const ay = sa.y;
-      const bx = (((sb.x + midShift) % w) + w) % w;
-      const by = sb.y;
-      if (Math.abs(bx - ax) > w * 0.5) continue;
+      const ax = sa.x;
+      const ay = (((sa.y - midShiftY) % h) + h) % h;
+      const bx = sb.x;
+      const by = (((sb.y - midShiftY) % h) + h) % h;
+      if (Math.abs(by - ay) > h * 0.5) continue;
 
       const targetX = ax + (bx - ax) * easeInOutQuad(edge.drawn);
       const targetY = ay + (by - ay) * easeInOutQuad(edge.drawn);
 
-      ctx.save();
-      ctx.shadowColor = `rgba(${palette.glowRgb}, ${(0.65 + glowPulse * 0.35).toFixed(2)})`;
-      ctx.shadowBlur = 5 + glowPulse * 6;
-      ctx.strokeStyle = `rgba(${palette.glowRgb}, ${(masterAlpha * (0.60 + glowPulse * 0.35 + (c.isNearMouse ? 0.25 : 0))).toFixed(3)})`;
+      // Soft outer halo stroke replaces expensive shadowBlur
+      ctx.strokeStyle = `rgba(${palette.glowRgb}, ${(masterAlpha * (0.16 + glowPulse * 0.14)).toFixed(3)})`;
+      ctx.lineWidth = (c.isNearMouse ? 4.2 : 3.4) + glowPulse * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(targetX, targetY);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(${palette.glowRgb}, ${(masterAlpha * (0.58 + glowPulse * 0.34 + (c.isNearMouse ? 0.25 : 0))).toFixed(3)})`;
       ctx.lineWidth = (c.isNearMouse ? 1.8 : 1.35) + glowPulse * 0.3;
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(targetX, targetY);
       ctx.stroke();
-      ctx.restore();
 
       if (edge.drawn >= 0.98) {
         ctx.strokeStyle = `rgba(255, 255, 255, ${(masterAlpha * (0.35 + glowPulse * 0.45)).toFixed(3)})`;
@@ -265,22 +294,18 @@ export function renderConstellations({ ctx, w, frame, constellations, currentPar
         c.nodeFlashes.splice(fi, 1);
         continue;
       }
-      const flx = (((fl.x + midShift) % w) + w) % w;
-      ctx.save();
-      ctx.shadowColor = `rgba(${palette.glowRgb}, 0.75)`;
-      ctx.shadowBlur = 5;
-      ctx.strokeStyle = `rgba(${palette.glowRgb}, ${(fl.alpha * masterAlpha * 0.85).toFixed(3)})`;
-      ctx.lineWidth = 1.2;
+      const fly = (((fl.y - midShiftY) % h) + h) % h;
+      ctx.strokeStyle = `rgba(${palette.glowRgb}, ${(fl.alpha * masterAlpha * 0.8).toFixed(3)})`;
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.arc(flx, fl.y, fl.r, 0, Math.PI * 2);
+      ctx.arc(fl.x, fly, fl.r, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
     }
 
     for (let ni = 0; ni < c.nodes.length; ni++) {
       const s = c.nodes[ni];
-      const nx = (((s.x + midShift) % w) + w) % w;
-      const ny = s.y;
+      const nx = s.x;
+      const ny = (((s.y - midShiftY) % h) + h) % h;
       const nodeGlowAlpha = (masterAlpha * (0.35 + glowPulse * 0.45 + (c.isNearMouse ? 0.30 : s.isPrimary ? 0.20 : 0.05))).toFixed(3);
       const glowR = s.size * (s.isPrimary ? 5.5 : 4.4) * (1 + glowPulse * 0.35);
       const nodeGlow = ctx.createRadialGradient(nx, ny, 0, nx, ny, glowR);
@@ -297,16 +322,17 @@ export function renderConstellations({ ctx, w, frame, constellations, currentPar
       drawFourPointStar(ctx, nx, ny, s.size * (s.isPrimary ? 1.25 : 1.05) * (1 + glowPulse * 0.2), s.rotation);
     }
   }
+  ctx.globalAlpha = 1;
 }
 
 export function renderAstrolabeResonance({
   ctx,
-  w,
+  h,
   frame,
   particles,
   constellations,
   activeMoonInfo,
-  currentParallaxX,
+  currentParallaxY,
   mouseX,
   mouseY,
   palette,
@@ -314,31 +340,39 @@ export function renderAstrolabeResonance({
 }) {
   const resonanceTargets = [];
   const maxDist = 220;
-  const wrapSpan = w + 240;
-  const midShift = currentParallaxX * 0.45;
+  const wrapSpanY = h + 240;
+  const midShiftY = currentParallaxY * 0.35;
 
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i];
     if (!p.isStar) continue;
-    const px = (((p.x + currentParallaxX * (p.depth || 0.85) + 120) % wrapSpan) + wrapSpan) % wrapSpan - 120;
-    if (activeMoonInfo && Math.hypot(px - activeMoonInfo.x, p.y - activeMoonInfo.y) < activeMoonInfo.radius * 1.02) {
+    const py =
+      ((((p.y - currentParallaxY * (p.depth || 0.85) + 120) % wrapSpanY) + wrapSpanY) % wrapSpanY) -
+      120;
+    if (
+      activeMoonInfo &&
+      Math.hypot(p.x - activeMoonInfo.x, py - activeMoonInfo.y) < activeMoonInfo.radius * 1.02
+    ) {
       continue;
     }
-    const dist = Math.hypot(px - mouseX, p.y - mouseY);
+    const dist = Math.hypot(p.x - mouseX, py - mouseY);
     if (dist < maxDist) {
-      resonanceTargets.push({ x: px, y: p.y, dist });
+      resonanceTargets.push({ x: p.x, y: py, dist });
     }
   }
 
   for (const c of constellations) {
     for (const n of c.nodes) {
-      const nx = (((n.x + midShift) % w) + w) % w;
-      if (activeMoonInfo && Math.hypot(nx - activeMoonInfo.x, n.y - activeMoonInfo.y) < activeMoonInfo.radius * 1.02) {
+      const ny = (((n.y - midShiftY) % h) + h) % h;
+      if (
+        activeMoonInfo &&
+        Math.hypot(n.x - activeMoonInfo.x, ny - activeMoonInfo.y) < activeMoonInfo.radius * 1.02
+      ) {
         continue;
       }
-      const dist = Math.hypot(nx - mouseX, n.y - mouseY);
+      const dist = Math.hypot(n.x - mouseX, ny - mouseY);
       if (dist < maxDist) {
-        resonanceTargets.push({ x: nx, y: n.y, dist });
+        resonanceTargets.push({ x: n.x, y: ny, dist });
       }
     }
   }
@@ -347,10 +381,15 @@ export function renderAstrolabeResonance({
   const links = resonanceTargets.slice(0, 4);
 
   ctx.save();
-  ctx.shadowColor = `rgba(${palette.glowRgb}, 0.65)`;
-  ctx.shadowBlur = 4;
   for (const link of links) {
     const alpha = (1 - link.dist / maxDist) * (isDark ? 0.50 : 0.40);
+    ctx.strokeStyle = `rgba(${palette.glowRgb}, ${(alpha * 0.35).toFixed(3)})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(mouseX, mouseY);
+    ctx.lineTo(link.x, link.y);
+    ctx.stroke();
+
     ctx.strokeStyle = `rgba(${palette.glowRgb}, ${alpha.toFixed(3)})`;
     ctx.lineWidth = 1.0;
     ctx.beginPath();

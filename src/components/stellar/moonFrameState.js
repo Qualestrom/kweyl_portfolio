@@ -4,7 +4,7 @@ import { getHeroMoonMetrics } from './lunarEngine';
 export function computeMoonFrameState({
   w,
   h,
-  currentParallaxX,
+  scrollProgress = 0,
   prefersReducedMotion,
   onAdmin,
   isAccessing,
@@ -15,7 +15,6 @@ export function computeMoonFrameState({
   isWarping,
   warpStartTime,
   loadProgress,
-  activeSection,
 }) {
   const { radius: targetRadius, targetX, targetY } = getHeroMoonMetrics(w, h);
   const distantRadius = Math.max(26, Math.min(38, w * 0.025));
@@ -24,19 +23,26 @@ export function computeMoonFrameState({
 
   let moonX, moonY, moonRadius, moonOrbitLongitude, moonSectionDimming;
 
-  const totalSpan = Math.max(w, w * 3.4);
-  const orbitFactor = prefersReducedMotion ? 0 : currentParallaxX / totalSpan;
-  const contactShiftT = prefersReducedMotion
-    ? 0
-    : Math.max(0, Math.min(1, (-currentParallaxX / (w * 0.85) - 2.8) / 1.2));
-  const contactExtraShiftX = -w * 0.62 * contactShiftT;
+  // Vertical scroll orbital descent choreography:
+  // Hero (0.0) -> calm vertical glide/recede & dim behind Projects (0.5) -> peaceful lower-horizon rest at Contact (1.0)
+  const t = prefersReducedMotion ? 0 : Math.max(0, Math.min(1, scrollProgress));
+  const midBell = Math.sin(t * Math.PI);
+  const endEase = easeInOutQuad(t);
 
-  const moonDrawX = prefersReducedMotion ? targetX : targetX + currentParallaxX * 0.095 + contactExtraShiftX;
-  const arcElevation = prefersReducedMotion ? 0 : Math.sin(Math.abs(orbitFactor) * Math.PI) * 38;
-  const moonDrawY = targetY - arcElevation;
-  const orbitLongitude = prefersReducedMotion ? 0 : orbitFactor * 0.35;
-  const orbitScale = prefersReducedMotion ? 1 : 1 + Math.sin(Math.abs(orbitFactor) * Math.PI) * 0.06;
+  const moonDrawX = prefersReducedMotion
+    ? targetX
+    : targetX + w * 0.06 * midBell - w * 0.10 * endEase;
+  const moonDrawY = prefersReducedMotion
+    ? targetY
+    : targetY + h * 0.24 * midBell + h * 0.22 * endEase;
+  const orbitLongitude = prefersReducedMotion ? 0 : t * 0.45;
+  const orbitScale = prefersReducedMotion
+    ? 1
+    : Math.max(0.72, 1 - 0.26 * midBell - 0.18 * endEase);
   const finalRadius = targetRadius * orbitScale;
+  const scrollDimming = prefersReducedMotion
+    ? 1.0
+    : Math.max(0.54, 1.0 - 0.45 * midBell - 0.32 * endEase);
 
   const isMobile = w < 768;
   const adminRadius = isMobile
@@ -45,48 +51,22 @@ export function computeMoonFrameState({
   const adminX = isMobile ? w - adminRadius - 18 : Math.max(w * 0.86, w - adminRadius - 32);
   const adminY = isMobile ? adminRadius + 18 : Math.max(adminRadius + 24, h * 0.18);
 
-  const flyCenterX = w * 0.50;
-  const flyCenterY = Math.max(160, Math.min(h * 0.44, h - 220));
-  const flyRadius = Math.max(finalRadius * 1.30, Math.min(w * 0.40, h * 0.44));
-
   if (isAccessing) {
-    if (accessProgress <= 0.62) {
-      const u1 = easeInOutCubic(accessProgress / 0.62);
-      moonX = moonDrawX + (flyCenterX - moonDrawX) * u1;
-      moonY = moonDrawY + (flyCenterY - moonDrawY) * u1;
-      moonRadius = finalRadius + (flyRadius - finalRadius) * u1;
-      moonOrbitLongitude = orbitLongitude + u1 * Math.PI;
-      moonSectionDimming = 1.0;
-    } else if (accessProgress <= 0.80) {
-      moonX = flyCenterX;
-      moonY = flyCenterY;
-      moonRadius = flyRadius;
-      moonOrbitLongitude = orbitLongitude + Math.PI;
-      moonSectionDimming = 1.0;
-    } else {
-      const u3 = easeInOutQuad((accessProgress - 0.80) / 0.20);
-      moonX = flyCenterX + (adminX - flyCenterX) * u3;
-      moonY = flyCenterY + (adminY - flyCenterY) * u3;
-      moonRadius = flyRadius + (adminRadius - flyRadius) * u3;
-      moonOrbitLongitude = orbitLongitude + Math.PI;
-      moonSectionDimming = 1.0 - u3 * 0.12;
-    }
+    const u = easeInOutCubic(Math.max(0, Math.min(1, accessProgress)));
+    const arcBell = Math.sin(u * Math.PI);
+    moonX = moonDrawX + (adminX - moonDrawX) * u + (w * 0.5 - (moonDrawX + adminX) * 0.5) * 0.45 * arcBell;
+    moonY = moonDrawY + (adminY - moonDrawY) * u - h * 0.04 * arcBell;
+    moonRadius = finalRadius + (adminRadius - finalRadius) * u + Math.min(w, h) * 0.045 * arcBell;
+    moonOrbitLongitude = orbitLongitude + u * Math.PI;
+    moonSectionDimming = 0.88 + 0.12 * arcBell;
   } else if (isRet) {
-    if (retProg <= 0.42) {
-      const u1 = easeInOutQuad(retProg / 0.42);
-      moonX = adminX + (flyCenterX - adminX) * u1;
-      moonY = adminY + (flyCenterY - adminY) * u1;
-      moonRadius = adminRadius + (flyRadius - adminRadius) * u1;
-      moonOrbitLongitude = Math.PI;
-      moonSectionDimming = 0.88 + u1 * 0.12;
-    } else {
-      const u2 = easeInOutCubic((retProg - 0.42) / 0.58);
-      moonX = flyCenterX + (targetX - flyCenterX) * u2;
-      moonY = flyCenterY + (targetY - flyCenterY) * u2;
-      moonRadius = flyRadius + (targetRadius - flyRadius) * u2;
-      moonOrbitLongitude = Math.PI - u2 * Math.PI;
-      moonSectionDimming = 1.0;
-    }
+    const u = easeInOutCubic(Math.max(0, Math.min(1, retProg)));
+    const arcBell = Math.sin(u * Math.PI);
+    moonX = adminX + (targetX - adminX) * u + (w * 0.5 - (adminX + targetX) * 0.5) * 0.45 * arcBell;
+    moonY = adminY + (targetY - adminY) * u - h * 0.04 * arcBell;
+    moonRadius = adminRadius + (targetRadius - adminRadius) * u + Math.min(w, h) * 0.045 * arcBell;
+    moonOrbitLongitude = Math.PI * (1 - u);
+    moonSectionDimming = 0.88 + 0.12 * u;
   } else if (onAdmin) {
     moonX = adminX;
     moonY = adminY;
@@ -114,7 +94,7 @@ export function computeMoonFrameState({
     moonY = moonDrawY;
     moonRadius = finalRadius;
     moonOrbitLongitude = orbitLongitude;
-    moonSectionDimming = activeSection >= 4 ? 0.78 : activeSection >= 2 ? 0.92 : 1.0;
+    moonSectionDimming = scrollDimming;
   }
 
   return {

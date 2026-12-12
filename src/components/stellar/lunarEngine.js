@@ -26,11 +26,16 @@ export function getHeroMoonMetrics(w, h) {
   return { radius, targetX, targetY };
 }
 
-// ─── High-Definition 3D Rotating Lunar Albedo Engine (Hardware-Accelerated WebP) ───
+// ─── Lightweight 3D Rotating Lunar Albedo Engine ──────────────────────────────
 const TEX_W = 2048;
-const SPH_R = 440;
+const IS_COMPACT_VIEWPORT = typeof window !== 'undefined' && window.innerWidth < 768;
+const SPH_R = IS_COMPACT_VIEWPORT ? 220 : 280;
 const SPH_SIZE = SPH_R * 2;
 const TEX_H = SPH_SIZE;
+const PREFERS_REDUCED_MOTION =
+  typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false;
 
 let lunarEngineCache = null;
 
@@ -44,7 +49,7 @@ function loadLunarTexture(url, targetR, targetG, targetB, onLoaded) {
       offCanvas.width = TEX_W;
       offCanvas.height = TEX_H;
       const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
-      offCtx.drawImage(img, 0, 0);
+      offCtx.drawImage(img, 0, 0, TEX_W, TEX_H);
       const data = offCtx.getImageData(0, 0, TEX_W, TEX_H).data;
       const len = TEX_W * TEX_H;
       for (let i = 0, j = 0; i < len; i++, j += 4) {
@@ -148,13 +153,13 @@ function getLunarEngine() {
     sphereCtx,
     imgData,
     out32,
-    lastUShiftFixed: -1,
+    lastUShiftTexel: -1,
     lastThemeDark: null,
   };
 
   const resetCache = () => {
     if (lunarEngineCache) {
-      lunarEngineCache.lastUShiftFixed = -1;
+      lunarEngineCache.lastUShiftTexel = -1;
       lunarEngineCache.lastThemeDark = null;
     }
   };
@@ -182,7 +187,7 @@ export function drawFrostmoon(
   if (!engine) return;
 
   ctx.save();
-  const buoyY = y + Math.sin(frame * 0.014) * 3.0;
+  const buoyY = PREFERS_REDUCED_MOTION ? y : y + Math.sin(frame * 0.012) * 2.5;
   const R = radius;
   const scale = R / 400;
 
@@ -194,11 +199,7 @@ export function drawFrostmoon(
   ctx.arc(0, 0, R * 0.996, 0, Math.PI * 2);
   ctx.fill();
 
-  const libration =
-    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? 0
-      : Math.sin(frame * 0.0006) * 0.025;
-  const rotLon = rotation + libration;
+  const rotLon = rotation;
   const darkFacing = Math.max(0, -Math.cos(rotLon));
 
   const coronaR = R * 1.52;
@@ -231,14 +232,16 @@ export function drawFrostmoon(
     ctx.fill();
   }
 
-  const maxFixed = TEX_W * 256;
-  const uShiftFixed = ((Math.round((rotLon / (Math.PI * 2)) * maxFixed) % maxFixed) + maxFixed) % maxFixed;
+  const uShiftTexel = ((Math.round((rotLon / (Math.PI * 2)) * TEX_W) % TEX_W) + TEX_W) % TEX_W;
+  const uShiftFixed = uShiftTexel << 8;
+  const isInitialOrThemeSwitch =
+    engine.lastUShiftTexel === -1 || isDark !== engine.lastThemeDark;
   const shouldUpdateTexture =
-    (frame % 2 === 0 && uShiftFixed !== engine.lastUShiftFixed) ||
-    isDark !== engine.lastThemeDark;
+    isInitialOrThemeSwitch ||
+    (frame % 3 === 0 && uShiftTexel !== engine.lastUShiftTexel);
 
   if (shouldUpdateTexture) {
-    engine.lastUShiftFixed = uShiftFixed;
+    engine.lastUShiftTexel = uShiftTexel;
     engine.lastThemeDark = isDark;
 
     const { count, lutPixIdx, lutRowOff, lutUFixed, lutShade, lutFresnel, lutAlpha, out32 } = engine;

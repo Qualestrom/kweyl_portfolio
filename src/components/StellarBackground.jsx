@@ -21,9 +21,9 @@ import { computeMoonFrameState } from './stellar/moonFrameState';
 export { getHeroMoonMetrics, drawFrostmoon };
 
 /**
- * StellarBackground — Stellar-Glimmer & Nod-Krai Celestial Sky Engine
- * Orchestrates parallax starfield particles, constellations, meteors,
- * the Frostmoon albedo sphere, and interactive astrolabe resonance.
+ * StellarBackground — Lightweight Vertical-Scroll Celestial Sky Engine
+ * Orchestrates cached-scroll vertical parallax stars, constellations, meteors,
+ * GPU-cached 3D Frostmoon choreography, and automatic background-tab pausing.
  */
 export default function StellarBackground({
   loadProgress = 0,
@@ -97,13 +97,18 @@ export default function StellarBackground({
     const ctx = canvas.getContext('2d');
     let w = window.innerWidth;
     let h = window.innerHeight;
+    let cachedScrollY = window.scrollY || 0;
+    let cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - h);
     let particles = [];
     let constellations = [];
     let meteors = [];
-    let raf;
+    let raf = null;
+    let isDisposed = false;
     let frame = 0;
-    let currentParallaxX = 0;
-    let prevParallaxX = 0;
+    let currentParallaxY = cachedScrollY * 0.55;
+    let prevParallaxY = currentParallaxY;
+    let smoothScrollProgress =
+      cachedMaxScroll > 20 ? Math.max(0, Math.min(1, cachedScrollY / cachedMaxScroll)) : 0;
     let wasWarping = false;
     let nextGlowFrame = 25;
     let nextConstellationFrame = 20;
@@ -118,17 +123,26 @@ export default function StellarBackground({
 
     const getTheme = () => document.documentElement.getAttribute('data-theme') || 'dark';
 
+    const updateMaxScroll = () => {
+      cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    };
+
+    const handleScroll = () => {
+      cachedScrollY = window.scrollY || 0;
+    };
+
     const resize = () => {
       w = window.innerWidth;
       h = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      updateMaxScroll();
+      const dpr = Math.min(window.devicePixelRatio || 1, w < 768 ? 1.25 : 1.5);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const isSmall = w < 768;
       const palette = PALETTES[getTheme()] || PALETTES.dark;
-      const density = isSmall ? 28000 : 14000;
-      const minCount = isSmall ? 36 : 75;
+      const density = isSmall ? 34000 : 15000;
+      const minCount = isSmall ? 28 : 65;
       const count = Math.max(minCount, Math.floor((w * h) / density));
       particles = Array.from({ length: count }, () => createStaticParticle(w, h, palette));
       constellations = [];
@@ -145,8 +159,15 @@ export default function StellarBackground({
       mouseY = -1000;
     };
 
+    window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     document.addEventListener('mouseleave', handleMouseLeave);
+
+    let bodyResizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined' && document.body) {
+      bodyResizeObserver = new ResizeObserver(updateMaxScroll);
+      bodyResizeObserver.observe(document.body);
+    }
 
     const triggerRandomGlow = () => {
       const eligible = particles.filter((p) => p.isStar && p.glowPhase === 'idle');
@@ -186,6 +207,11 @@ export default function StellarBackground({
     };
 
     const animate = () => {
+      if (isDisposed || document.hidden) {
+        raf = null;
+        return;
+      }
+
       raf = requestAnimationFrame(animate);
       frame++;
       ctx.clearRect(0, 0, w, h);
@@ -194,39 +220,53 @@ export default function StellarBackground({
       const palette = PALETTES[theme] || PALETTES.dark;
       const isDark = theme === 'dark';
 
-      const targetParallaxX = prefersReducedMotion ? 0 : -activeSectionRef.current * (w * 0.85);
-      currentParallaxX += (targetParallaxX - currentParallaxX) * 0.085;
-      const velocity = currentParallaxX - prevParallaxX;
-      prevParallaxX = currentParallaxX;
-      const isMovingFast = !prefersReducedMotion && Math.abs(velocity) > 0.6;
-      const stretchFactor = !prefersReducedMotion ? 1 + Math.min(Math.abs(velocity) * 0.038, 2.2) : 1;
-
-      const currentLoadProg =
-        typeof window !== 'undefined' && window.__stellarLoadProgress !== undefined
-          ? window.__stellarLoadProgress
-          : (loadProgressRef.current || 0);
-
       const onAdmin =
         isAdminRouteRef.current ||
         (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
       const isAccessing = isAccessingMainframeRef.current;
       const accessProgress = mainframeProgressRef.current || 0;
+      const isRet = isReturningRef.current;
+
+      const targetScrollProgress =
+        loaderExitedRef.current && !onAdmin && !isAccessing && !isRet && cachedMaxScroll > 20
+          ? Math.max(0, Math.min(1, cachedScrollY / cachedMaxScroll))
+          : activeSectionRef.current / 4;
+
+      smoothScrollProgress += (targetScrollProgress - smoothScrollProgress) * 0.1;
+
+      const targetParallaxY = prefersReducedMotion
+        ? 0
+        : loaderExitedRef.current && !onAdmin
+        ? cachedScrollY * 0.55
+        : 0;
+      currentParallaxY += (targetParallaxY - currentParallaxY) * 0.12;
+
+      const velocityY = currentParallaxY - prevParallaxY;
+      prevParallaxY = currentParallaxY;
+      const isMovingFast = !prefersReducedMotion && Math.abs(velocityY) > 0.7;
+      const stretchFactor = !prefersReducedMotion
+        ? 1 + Math.min(Math.abs(velocityY) * 0.025, 1.85)
+        : 1;
+
+      const currentLoadProg =
+        typeof window !== 'undefined' && window.__stellarLoadProgress !== undefined
+          ? window.__stellarLoadProgress
+          : loadProgressRef.current || 0;
 
       activeMoonInfo = computeMoonFrameState({
         w,
         h,
-        currentParallaxX,
+        scrollProgress: smoothScrollProgress,
         prefersReducedMotion,
         onAdmin,
         isAccessing,
         accessProgress,
-        isRet: isReturningRef.current,
+        isRet,
         retProg: returnProgressRef.current || 0,
         loaderExited: loaderExitedRef.current,
         isWarping: isWarpingRef.current,
         warpStartTime: warpStartTimeRef.current,
         loadProgress: currentLoadProg,
-        activeSection: activeSectionRef.current,
       });
 
       if (wasWarping && !isWarpingRef.current) {
@@ -270,11 +310,11 @@ export default function StellarBackground({
 
       renderParticles({
         ctx,
-        w,
+        h,
         frame,
         particles,
         palette,
-        currentParallaxX,
+        currentParallaxY,
         activeMoonInfo,
         prefersReducedMotion,
         isWarping: isWarpingRef.current,
@@ -291,7 +331,16 @@ export default function StellarBackground({
       if (isWarpingRef.current) {
         if (constellations.length > 0) constellations = [];
       } else {
-        renderConstellations({ ctx, w, frame, constellations, currentParallaxX, mouseX, mouseY, palette });
+        renderConstellations({
+          ctx,
+          h,
+          frame,
+          constellations,
+          currentParallaxY,
+          mouseX,
+          mouseY,
+          palette,
+        });
       }
 
       if (activeMoonInfo) {
@@ -312,12 +361,12 @@ export default function StellarBackground({
       if (!prefersReducedMotion && mouseX >= 0 && mouseY >= 0 && mouseY < h * 0.72) {
         renderAstrolabeResonance({
           ctx,
-          w,
+          h,
           frame,
           particles,
           constellations,
           activeMoonInfo,
-          currentParallaxX,
+          currentParallaxY,
           mouseX,
           mouseY,
           palette,
@@ -328,15 +377,33 @@ export default function StellarBackground({
       ctx.globalAlpha = 1;
     };
 
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (raf !== null) {
+          cancelAnimationFrame(raf);
+          raf = null;
+        }
+      } else if (!isDisposed && raf === null) {
+        raf = requestAnimationFrame(animate);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('resize', resize);
     resize();
-    animate();
+    if (!document.hidden) {
+      animate();
+    }
 
     return () => {
+      isDisposed = true;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseleave', handleMouseLeave);
-      cancelAnimationFrame(raf);
+      if (bodyResizeObserver) bodyResizeObserver.disconnect();
+      if (raf !== null) cancelAnimationFrame(raf);
     };
   }, []);
 

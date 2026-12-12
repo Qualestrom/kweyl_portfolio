@@ -74,8 +74,8 @@ export function createStaticParticle(w, h, palette) {
   const isPrism = tier === 2 && !isStar && Math.random() > 0.35;
 
   return {
-    x: rand(-120, w + 120),
-    y: rand(0, h),
+    x: rand(0, w),
+    y: rand(-120, h + 120),
     size: tier === 2 ? rand(3.6, 7.2) : tier === 1 ? rand(1.8, 4.0) : rand(0.9, 2.0),
     isStar,
     isPrism,
@@ -100,7 +100,7 @@ export function drawFourPointStar(ctx, x, y, size, rotation, stretchFactor = 1) 
   ctx.save();
   ctx.translate(x, y);
   if (stretchFactor > 1.01) {
-    ctx.scale(stretchFactor, 1 / Math.sqrt(stretchFactor));
+    ctx.scale(1 / Math.sqrt(stretchFactor), stretchFactor);
   }
   ctx.rotate(rotation);
   ctx.beginPath();
@@ -125,7 +125,7 @@ export function drawIcePrism(ctx, x, y, size, rotation, palette, stretchFactor =
   ctx.save();
   ctx.translate(x, y);
   if (stretchFactor > 1.01) {
-    ctx.scale(stretchFactor, 1 / Math.sqrt(stretchFactor));
+    ctx.scale(1 / Math.sqrt(stretchFactor), stretchFactor);
   }
   ctx.rotate(rotation);
 
